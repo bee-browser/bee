@@ -12,11 +12,11 @@ version.workspace = true
 [dependencies]
 proc-macro2 = "1.0.107"
 quote = "1.0.47"
-syn = { version = "3.0.4", features = ["extra-traits"] }
+syn = { version = "3.0.10", features = ["extra-traits"] }
 
 [dev-dependencies]
 jsgc = { path = "../jsgc" }
-trybuild = "1.0.120"
+trybuild = "1.0.126"
 
 [lints]
 workspace = true

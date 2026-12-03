@@ -10,12 +10,12 @@ rust-version.workspace = true
 version.workspace = true
 
 [dependencies]
-anyhow = "1.0.104"
-clap = { version = "4.6.6", features = ["env", "derive", "wrap_help"] }
+anyhow = "1.0.105"
+clap = { version = "4.6.10", features = ["env", "derive", "wrap_help"] }
 jsparser = { path = "../../libs/jsparser", features = ["location"] }
 logging = { path = "../../libs/logging" }
 serde = { version = "1.0.229", features = ["derive", "rc"] }
-serde_json = { version = "1.0.151", features = ["preserve_order"] }
+serde_json = { version = "1.0.154", features = ["preserve_order"] }
 
 [lints]
 workspace = true

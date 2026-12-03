@@ -10,20 +10,20 @@ rust-version.workspace = true
 version.workspace = true
 
 [dependencies]
-anyhow = "1.0.104"
+anyhow = "1.0.105"
 async-stream = "0.3.6"
 axum = "0.8.9"
-bytes = "1.12.1"
-clap = { version = "4.6.6", features = ["derive"] }
+bytes = "1.12.2"
+clap = { version = "4.6.10", features = ["derive"] }
 logging = { path = "../../libs/logging" }
-mime = "0.3.17"
+mime = "0.3.18"
 mustache = "0.9.0"
-open = "5.4.2"
+open = "5.4.5"
 serde = { version = "1.0.229", features = ["derive", "rc"] }
 serde_yaml = "0.9.34"
 shell-words = "1.1.1"
-tokio = { version = "1.53.1", features = ["io-util", "macros", "process", "rt-multi-thread"] }
-tower-http = { version = "0.7.0", features = ["fs", "set-header", "trace"] }
+tokio = { version = "1.54.1", features = ["io-util", "macros", "process", "rt-multi-thread"] }
+tower-http = { version = "0.7.1", features = ["fs", "set-header", "trace"] }
 
 [lints]
 workspace = true
