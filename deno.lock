@@ -55,13 +55,13 @@
     "jsr:@std/text@^1.0.19": "1.1.0",
     "jsr:@std/toml@1.0.11": "1.0.11",
     "jsr:@std/yaml@1.3.0": "1.3.0",
-    "jsr:@zip-js/zip-js@2.24.0": "2.24.0",
+    "jsr:@zip-js/zip-js@2.25.1": "2.25.1",
     "npm:@eyalsh/docopt@1.0.7": "1.0.7",
     "npm:acorn@8.19.0": "8.19.0",
     "npm:change-case@5.4.4": "5.4.4",
     "npm:deep-diff@1.0.2": "1.0.2",
     "npm:handlebars@4.7.10": "4.7.10",
-    "npm:jsdom@31.0.0": "31.0.0",
+    "npm:jsdom@31.0.1": "31.0.1",
     "npm:mustache@4.2.0": "4.2.0",
     "npm:ora@10.0.0": "10.0.0",
     "npm:path-to-regexp@^6.3.0": "6.3.0",
@@ -318,8 +318,8 @@
     "@std/yaml@1.3.0": {
       "integrity": "b250103854378b8b36cbff0fe95aec017d3d9ce86b489c67605180c602fb4922"
     },
-    "@zip-js/zip-js@2.24.0": {
-      "integrity": "655339ab359175210ee3d38c338b504724762b99aeb311856d82c8709429d640"
+    "@zip-js/zip-js@2.25.1": {
+      "integrity": "e45b22dfadf10fca10df016e34f2216c5cf6120356a0ebae23f2088878fde7ed"
     }
   },
   "npm": {
@@ -444,8 +444,8 @@
       ],
       "bin": true
     },
-    "jsdom@31.0.0": {
-      "integrity": "sha512-xAkhD9z1eyFC5+QUi9K24CaZJgdCQ2GOGLW1GdVDoQvkp/AxEH9TQ0pAplPOlIiV92hfcgnFOADZypbjgbBT6Q==",
+    "jsdom@31.0.1": {
+      "integrity": "sha512-CbhJL8ZQg3eKswxSZth4QO9tW0jPIhmR0vtSXQSbKSfWbwIT6hoRc17wdHIVTQ43KI0mdV5iTJr3281IDgVZ5g==",
       "dependencies": [
         "@exodus/bytes",
         "bcp-47",
@@ -578,11 +578,11 @@
         "klaw"
       ]
     },
-    "tldts-core@7.4.21": {
-      "integrity": "sha512-sj8bAOjYu9juPKgsB3A58Uj91ybcnsRzgEUxbEGACP32rfJ5o9EScerRIfX1c6GPCiQlMoy4rCu2qTVIQgL4UA=="
+    "tldts-core@7.4.22": {
+      "integrity": "sha512-NRyhrlvJcTwvoRibE0dEZvp6C5RwV4RxpsX1zbkI1k7Fk2pzIhmQ+MvswJEd5KKl3VRFRMDTipXse/ejh/ld/w=="
     },
-    "tldts@7.4.21": {
-      "integrity": "sha512-SomReMX1GpjzK4KzAMr8SKtn628eakKLlPWEEPOLnC2lfKXt5UZ5gh/y2I8cgRI2zWidULCx2p7vfYyjGSwnaw==",
+    "tldts@7.4.22": {
+      "integrity": "sha512-TmLwkCZ1GFMxGkKfg2ooQhPF8rDMuuXvJHSxFiOU1fofh27L6NaO5T9KSlQXCJX2eoSt14I8F4saSMILOmXmaQ==",
       "dependencies": [
         "tldts-core"
       ],
@@ -774,13 +774,13 @@
       "jsr:@std/streams@1.2.0",
       "jsr:@std/toml@1.0.11",
       "jsr:@std/yaml@1.3.0",
-      "jsr:@zip-js/zip-js@2.24.0",
+      "jsr:@zip-js/zip-js@2.25.1",
       "npm:@eyalsh/docopt@1.0.7",
       "npm:acorn@8.19.0",
       "npm:change-case@5.4.4",
       "npm:deep-diff@1.0.2",
       "npm:handlebars@4.7.10",
-      "npm:jsdom@31.0.0",
+      "npm:jsdom@31.0.1",
       "npm:mustache@4.2.0",
       "npm:ora@10.0.0",
       "npm:test262-stream@1.4.0"
