@@ -37,3 +37,4 @@ pub use object::PropertyKey;
 pub use promise::Promise;
 pub use string::String;
 pub use value::Value;
+pub use value2::Value2;

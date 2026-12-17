@@ -29,6 +29,7 @@ use crate::types::Object;
 use crate::types::Property;
 use crate::types::String;
 use crate::types::Value;
+use crate::types::Value2;
 
 logging::define_logger! {}
 
@@ -319,20 +320,23 @@ impl<X> Runtime<X> {
         a.concat(b, &mut self.heap)
     }
 
-    // 7.1.17 ToString ( argument )
+    //#sec-tostring
     // TODO: code clone, see backend::bridge::runtime_to_string
-    pub(crate) fn value_to_string(&mut self, value: &Value) -> Result<Handle<String>, Error> {
+    pub(crate) fn value_to_string(&mut self, value: Value2) -> Result<Handle<String>, Error> {
         logger::debug!(event = "runtime.value_to_string", ?value);
         match value {
-            Value::None => unreachable!("Value::None"),
-            Value::Undefined => Ok(const_string_handle!("undefined")),
-            Value::Null => Ok(const_string_handle!("null")),
-            Value::Boolean(true) => Ok(const_string_handle!("true")),
-            Value::Boolean(false) => Ok(const_string_handle!("false")),
-            Value::Number(value) => Ok(self.number_to_string(*value)),
-            Value::String(value) => Ok(*value),
+            Value2::NONE => unreachable!("Value::None"),
+            Value2::UNDEFINED => Ok(const_string_handle!("undefined")),
+            Value2::NULL => Ok(const_string_handle!("null")),
+            Value2::TRUE => Ok(const_string_handle!("true")),
+            Value2::FALSE => Ok(const_string_handle!("false")),
+            _ if value.is_string() => Ok(value.as_string()),
             // TODO(feat): Value::Symbol(_) => type_error!(),
-            Value::Object(value) => self.object_to_string(*value),
+            _ if value.is_object() => self.object_to_string(value.as_object()),
+            _ => {
+                debug_assert!(value.is_number());
+                Ok(self.number_to_string(value.as_f64()))
+            }
         }
     }
 
@@ -415,11 +419,11 @@ impl<X> Runtime<X> {
     }
 }
 
-// 7.2.1 RequireObjectCoercible ( argument )
-fn require_object_coercible(value: &Value) -> Result<(), Error> {
+//#sec-requireobjectcoercible
+fn require_object_coercible(value: Value2) -> Result<(), Error> {
     match value {
-        Value::None => unreachable!(),
-        Value::Undefined | Value::Null => type_error!(),
+        Value2::NONE => unreachable!(),
+        Value2::UNDEFINED | Value2::NULL => type_error!(),
         _ => Ok(()),
     }
 }
