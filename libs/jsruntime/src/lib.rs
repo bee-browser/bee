@@ -44,6 +44,7 @@ pub use backend::CompileError;
 pub use lambda::LambdaId; // TODO: private
 pub use types::String;
 pub use types::Value;
+use types::Value2;
 
 logging::define_logger! {}
 
@@ -169,9 +170,8 @@ impl<X> Runtime<X> {
         let mut object = self.create_object();
         object.set_prototype(self.builtins.function_prototype);
         object.set_closure(closure);
-        let value = Value::Object(object);
         // TODO: add `flags` to the arguments.
-        let prop = Property::data_xxx(value);
+        let prop = Property::data_xxx(object.into());
         let result = self
             .builtins
             .global_object
@@ -479,9 +479,9 @@ impl<X> Runtime<X> {
         &mut self,
         object: &mut Object,
         key: &PropertyKey,
-        value: &Value,
+        value: Value2,
     ) -> Result<bool, Error> {
-        object.define_own_property(key.clone(), Property::data_wec(value.clone()))
+        object.define_own_property(key.clone(), Property::data_wec(value))
     }
 
     // 7.3.25 CopyDataProperties ( target, source, excludedItems )
@@ -497,11 +497,11 @@ impl<X> Runtime<X> {
         Ok(())
     }
 
-    fn push_value(&mut self, target: &mut Object, value: &Value) -> Result<(), Error> {
+    fn push_value(&mut self, target: &mut Object, value: Value2) -> Result<(), Error> {
         const LENGTH: PropertyKey = PropertyKey::Symbol(Symbol::LENGTH);
 
         let length = match target.get_value(&LENGTH) {
-            Some(Value::Number(v)) => *v,
+            Some(value) if value.is_number() => value.as_f64(),
             _ => unreachable!(),
         };
 
@@ -512,7 +512,7 @@ impl<X> Runtime<X> {
         // TODO: error handling
         let _ = self.create_data_property(target, &PropertyKey::from(length), value);
 
-        target.set_value(&LENGTH, &Value::from(length + 1.0));
+        target.set_value(&LENGTH, (length + 1.0).into());
         Ok(())
     }
 
@@ -544,7 +544,7 @@ impl<X> Runtime<X> {
             .unwrap()
             .value()
         {
-            Value::Object(object) => *object,
+            value if value.is_object() => value.as_object(),
             _ => unreachable!(),
         };
 
@@ -556,8 +556,8 @@ impl<X> Runtime<X> {
             Some(Value::Null) => (None, self.builtins.function_prototype),
             Some(Value::Object(parent)) if parent.is_constructor() => {
                 let proto_parent = match parent.get_value(&Symbol::PROTOTYPE.into()) {
-                    Some(Value::Null) => None,
-                    Some(Value::Object(object)) => Some(*object),
+                    Some(Value2::NULL) => None,
+                    Some(value) if value.is_object() => Some(value.as_object()),
                     _ => return type_error!(self, retv),
                 };
                 (proto_parent, *parent)
@@ -593,26 +593,22 @@ impl<X> Runtime<X> {
                 ClassElementKind::Constructor => {
                     let result = prototype.define_own_property(
                         Symbol::CONSTRUCTOR.into(),
-                        Property::data_wxc(Value::Object(constructor)),
+                        Property::data_wxc(constructor.into()),
                     );
                     debug_assert!(matches!(result, Ok(true)));
                 }
                 ClassElementKind::StaticMethod => {
                     let method = element.value.unwrap();
                     debug_assert!(method.is_callable());
-                    let result = constructor.define_own_property(
-                        element.key.into(),
-                        Property::data_wxc(Value::Object(method)),
-                    );
+                    let result = constructor
+                        .define_own_property(element.key.into(), Property::data_wxc(method.into()));
                     debug_assert!(matches!(result, Ok(true)));
                 }
                 ClassElementKind::Method => {
                     let method = element.value.unwrap();
                     debug_assert!(method.is_callable());
-                    let result = prototype.define_own_property(
-                        element.key.into(),
-                        Property::data_wxc(Value::Object(method)),
-                    );
+                    let result = prototype
+                        .define_own_property(element.key.into(), Property::data_wxc(method.into()));
                     debug_assert!(matches!(result, Ok(true)));
                 }
                 _ => (),
@@ -629,9 +625,9 @@ impl<X> Runtime<X> {
                         if matches!(status, Status::Exception) {
                             return status;
                         }
-                        retv.clone()
+                        retv.clone().into()
                     } else {
-                        Value::Undefined
+                        Value2::UNDEFINED
                     };
                     let result = constructor
                         .define_own_property(element.key.into(), Property::data_wec(value));
@@ -682,9 +678,12 @@ impl<X> Runtime<X> {
             let prototype = new_target
                 .get_own_property(&Symbol::PROTOTYPE.into())
                 .map(|prop| prop.value())
-                .and_then(|value| match value {
-                    Value::Object(prototype) => Some(*prototype),
-                    _ => None,
+                .and_then(|value| {
+                    if value.is_object() {
+                        Some(value.as_object())
+                    } else {
+                        None
+                    }
                 })
                 .unwrap_or(self.builtins.object_prototype);
             object.set_prototype(prototype);
@@ -759,9 +758,9 @@ impl<X> Runtime<X> {
                         debug_assert!(matches!(status, Status::Exception));
                         return status;
                     }
-                    retv.clone()
+                    retv.clone().into()
                 }
-                None => Value::Undefined,
+                None => Value2::UNDEFINED,
             };
             if let Err(err) = this.define_own_property(field.name.into(), Property::data_wec(value))
             {
@@ -801,7 +800,7 @@ impl<X> Runtime<X> {
             _ => return Ok(false),
         };
         let proto = match ctor.get_value(&Symbol::PROTOTYPE.into()) {
-            Some(Value::Object(proto)) => *proto,
+            Some(value) if value.is_object() => value.as_object(),
             _ => return type_error!(),
         };
         loop {

@@ -12,6 +12,7 @@ use crate::types::Property;
 use crate::types::PropertyFlags;
 use crate::types::PropertyKey;
 use crate::types::Value;
+use crate::types::Value2;
 
 use super::logger;
 
@@ -106,8 +107,8 @@ pub fn object_define_property<X>(
         Value::Object(object) => *object,
         _ => return type_error!("Object.defineProperty called on non-object"),
     };
-    let key = runtime.value_to_property_key(cc.arg(1))?;
-    let prop = runtime.value_to_property(cc.arg(2))?;
+    let key = runtime.value_to_property_key(cc.arg(1).clone().into())?;
+    let prop = runtime.value_to_property(cc.arg(2).clone().into())?;
     obj.define_own_property(key, prop)?;
     Ok(Value::Object(obj))
 }
@@ -118,7 +119,7 @@ pub fn object_prototype_has_own_property<X>(
     cc: &mut CallContext,
 ) -> Result<Value, Error> {
     logger::debug!(event = "object_prototype_has_own_property");
-    let key = runtime.value_to_property_key(cc.arg(0))?;
+    let key = runtime.value_to_property_key(cc.arg(0).clone().into())?;
     let obj = runtime.value_to_object(cc.this())?;
     match obj.get_own_property(&key) {
         Some(_) => Ok(Value::TRUE),
@@ -154,7 +155,7 @@ pub fn object_prototype_property_is_enumerable<X>(
     cc: &mut CallContext,
 ) -> Result<Value, Error> {
     logger::debug!(event = "object_prototype_property_is_enumerable");
-    let key = runtime.value_to_property_key(cc.arg(0))?;
+    let key = runtime.value_to_property_key(cc.arg(0).clone().into())?;
     let obj = runtime.value_to_object(cc.this())?;
     match obj.get_own_property(&key) {
         Some(prop) => Ok(Value::Boolean(prop.is_enumerable())),
@@ -214,7 +215,7 @@ impl<X> Runtime<X> {
         let props = self.value_to_object(properties)?;
         for (key, prop) in props.iter_own_properties() {
             let desc_obj = prop.value();
-            if !matches!(desc_obj, Value::Undefined) && prop.is_enumerable() {
+            if desc_obj != Value2::UNDEFINED && prop.is_enumerable() {
                 let new_prop = self.value_to_property(desc_obj)?;
                 obj.define_own_property(key.clone(), new_prop)?;
             }
@@ -223,24 +224,24 @@ impl<X> Runtime<X> {
     }
 
     // 7.1.19 ToPropertyKey ( argument )
-    fn value_to_property_key(&mut self, value: &Value) -> Result<PropertyKey, Error> {
+    fn value_to_property_key(&mut self, value: Value2) -> Result<PropertyKey, Error> {
         // TODO: ToPrimitive(value, STRING)
-        let string = self.value_to_string(value.clone().into())?;
+        let string = self.value_to_string(value)?;
         // TODO(perf): inefficient
         let symbol = self.symbol_registry.intern_utf16(string.make_utf16());
         Ok(symbol.into())
     }
 
     // 6.2.6.5 ToPropertyDescriptor ( obj )
-    fn value_to_property(&mut self, desc: &Value) -> Result<Property, Error> {
+    fn value_to_property(&mut self, desc: Value2) -> Result<Property, Error> {
         let obj = match desc {
-            Value::None => unreachable!(),
-            Value::Object(obj) => *obj,
+            Value2::NONE => unreachable!(),
+            _ if desc.is_object() => desc.as_object(),
             _ => return type_error!(),
         };
 
         let mut flags = PropertyFlags::empty();
-        let mut value = Value::None;
+        let mut value = Value2::NONE;
 
         if let Some(v) = obj.get_value(&Symbol::ENUMERABLE.into()) {
             if v.to_boolean() {
@@ -255,7 +256,7 @@ impl<X> Runtime<X> {
         }
 
         if let Some(v) = obj.get_value(&Symbol::VALUE.into()) {
-            value = v.clone();
+            value = v;
         }
 
         if let Some(v) = obj.get_value(&Symbol::WRITABLE.into()) {
@@ -266,9 +267,9 @@ impl<X> Runtime<X> {
 
         let getter = if let Some(v) = obj.get_value(&Symbol::GET.into()) {
             match v {
-                Value::None => unreachable!(),
-                Value::Undefined => None,
-                Value::Object(getter) if getter.is_callable() => Some(*getter),
+                Value2::NONE => unreachable!(),
+                Value2::UNDEFINED => None,
+                _ if v.is_callable() => Some(v.as_object()),
                 _ => return type_error!("Getter must be callable"),
             }
         } else {
@@ -277,9 +278,9 @@ impl<X> Runtime<X> {
 
         let setter = if let Some(v) = obj.get_value(&Symbol::SET.into()) {
             match v {
-                Value::None => unreachable!(),
-                Value::Undefined => None,
-                Value::Object(setter) if setter.is_callable() => Some(*setter),
+                Value2::NONE => unreachable!(),
+                Value2::UNDEFINED => None,
+                _ if v.is_callable() => Some(v.as_object()),
                 _ => return type_error!("Setter must be callable"),
             }
         } else {
@@ -294,7 +295,7 @@ impl<X> Runtime<X> {
         }
 
         if !value.is_valid() {
-            value = Value::Undefined;
+            value = Value2::UNDEFINED;
         }
 
         Ok(Property::data(value, flags))

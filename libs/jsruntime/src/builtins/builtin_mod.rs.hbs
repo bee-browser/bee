@@ -14,6 +14,7 @@ use crate::types::Object;
 use crate::types::Property;
 use crate::types::Status;
 use crate::types::Value;
+use crate::types::Value2;
 
 use super::BuiltinFunctionParams;
 
@@ -28,8 +29,8 @@ impl<X> Runtime<X> {
 
     /// Returns `true` if `value` holds a {{metadata.class}} object.
     #[allow(unused)]
-    pub(crate) fn value_is_{{metadata.id}}_object(&self, value: &Value) -> bool {
-        matches!(value, Value::Object(object) if self.is_{{metadata.id}}_object(*object))
+    pub(crate) fn value_is_{{metadata.id}}_object(&self, value: Value2) -> bool {
+        value.is_object() && self.is_{{metadata.id}}_object(value.as_object())
     }
 
     /// Initialize the {{metadata.class}} constructor.
@@ -49,7 +50,7 @@ impl<X> Runtime<X> {
 
         let result = constructor.define_own_property(
             Symbol::PROTOTYPE.into(),
-            Property::data_xxx(Value::Object(self.builtins.{{metadata.id}}_prototype)),
+            Property::data_xxx(self.builtins.{{metadata.id}}_prototype.into()),
         );
         debug_assert!(matches!(result, Ok(true)));
 
@@ -62,7 +63,7 @@ impl<X> Runtime<X> {
             slots: &[],
         });
         let result = constructor.define_own_property(
-            Symbol::{{symbol}}.into(), Property::data_wxc(Value::Object(func)));
+            Symbol::{{symbol}}.into(), Property::data_wxc(func.into()));
         debug_assert!(matches!(result, Ok(true)));
 
         {{/if}}
@@ -78,7 +79,7 @@ impl<X> Runtime<X> {
         prototype.set_prototype(self.builtins.{{metadata.inherits}}_prototype);
         {{/if}}
 
-        let result = prototype.define_own_property(Symbol::CONSTRUCTOR.into(), Property::data_wxc(Value::Object(self.builtins.{{metadata.id}}_constructor)));
+        let result = prototype.define_own_property(Symbol::CONSTRUCTOR.into(), Property::data_wxc(self.builtins.{{metadata.id}}_constructor.into()));
         debug_assert!(matches!(result, Ok(true)));
 
         {{#each prototypeProperties}}
@@ -92,7 +93,7 @@ impl<X> Runtime<X> {
             length: {{this.length}},
             slots: &[],
         });
-        let result = prototype.define_own_property(Symbol::{{symbol}}.into(), Property::data_wxc(Value::Object(func)));
+        let result = prototype.define_own_property(Symbol::{{symbol}}.into(), Property::data_wxc(func.into()));
         debug_assert!(matches!(result, Ok(true)));
 
         {{/if}}

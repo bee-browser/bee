@@ -15,7 +15,7 @@ use crate::Error;
 use crate::types::Closure;
 use crate::types::Promise;
 use crate::types::String;
-use crate::types::Value;
+use crate::types::Value2 as Value;
 
 #[derive(Clone)]
 pub enum PropertyKey {
@@ -162,9 +162,9 @@ impl Property {
         self.flags.is_configurable()
     }
 
-    pub fn value(&self) -> &Value {
+    pub fn value(&self) -> Value {
         debug_assert!(self.flags.is_data_property());
-        &self.value
+        self.value
     }
 }
 
@@ -297,26 +297,23 @@ impl Object {
     // value.  Returning the reference to the value works properly if and only if the value is used
     // before it's overwritten.  At this point, we are not sure whether or not it's always works in
     // any expression.
-    pub fn get_value(&self, key: &PropertyKey) -> Option<&Value> {
-        self.properties
-            .get(key)
-            .map(|prop| &prop.value)
-            .or_else(|| {
-                self.prototype
-                    .as_ref()
-                    .and_then(|prototype| prototype.get_value(key))
-            })
+    pub fn get_value(&self, key: &PropertyKey) -> Option<Value> {
+        self.properties.get(key).map(|prop| prop.value).or_else(|| {
+            self.prototype
+                .as_ref()
+                .and_then(|prototype| prototype.get_value(key))
+        })
     }
 
     // TODO(feat): strict, writable
-    pub fn set_value(&mut self, key: &PropertyKey, value: &Value) {
+    pub fn set_value(&mut self, key: &PropertyKey, value: Value) {
         self.properties
             .entry(key.clone())
             .and_modify(|prop| {
                 // TODO: debug_assert!(prop.is_writable());
-                prop.value = value.clone();
+                prop.value = value;
             })
-            .or_insert(Property::data_xxx(value.clone()));
+            .or_insert(Property::data_xxx(value));
     }
 
     pub fn get_own_property(&self, key: &PropertyKey) -> Option<&Property> {
