@@ -80,14 +80,14 @@ impl<X> Runtime<X> {
             lambda: promise_resolve,
             name: crate::types::string::EMPTY,
             length: 1,
-            slots: &[Value::Object(promise)],
+            slots: &[promise.into()],
         });
 
         let reject = self.create_builtin_function(&BuiltinFunctionParams {
             lambda: promise_reject,
             name: crate::types::string::EMPTY,
             length: 1,
-            slots: &[Value::Object(promise)],
+            slots: &[promise.into()],
         });
 
         (resolve, reject)
@@ -120,7 +120,7 @@ fn promise_resolve_sync<X>(runtime: &mut Runtime<X>, cc: &mut CallContext) -> Re
     };
 
     let promise = match func.slots().first() {
-        Some(Value::Object(promise)) => *promise,
+        Some(value) if value.is_object() => value.as_object(),
         _ => return runtime_todo!(),
     };
     debug_assert!(runtime.is_promise_object(promise));
@@ -150,7 +150,7 @@ extern "C" fn promise_reject<X>(
     };
 
     let promise = match func.slots().first() {
-        Some(Value::Object(promise)) => *promise,
+        Some(value) if value.is_object() => value.as_object(),
         _ => unreachable!(),
     };
     debug_assert!(runtime.is_promise_object(promise));

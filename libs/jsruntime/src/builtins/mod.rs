@@ -240,7 +240,7 @@ impl<X> Runtime<X> {
         intrinsic_default_proto: HandleMut<Object>,
     ) -> Result<HandleMut<Object>, Error> {
         match constructor.get_value(&Symbol::PROTOTYPE.into()) {
-            Some(Value::Object(proto)) => Ok(*proto),
+            Some(value) if value.is_object() => Ok(value.as_object()),
             _ => {
                 // TODO(feat)
                 // a. Let realm be ? GetFunctionRealm(constructor).
@@ -252,8 +252,7 @@ impl<X> Runtime<X> {
 
     // 10.2.9 SetFunctionName ( F, name [ , prefix ] )
     fn set_function_name(&mut self, mut func: HandleMut<Object>, name: Handle<String>) {
-        let result =
-            func.define_own_property(Symbol::NAME.into(), Property::data_xxc(Value::String(name)));
+        let result = func.define_own_property(Symbol::NAME.into(), Property::data_xxc(name.into()));
         debug_assert!(matches!(result, Ok(true)));
     }
 
@@ -261,7 +260,7 @@ impl<X> Runtime<X> {
     fn set_function_length(&mut self, mut func: HandleMut<Object>, length: u16) {
         let result = func.define_own_property(
             Symbol::LENGTH.into(),
-            Property::data_xxc(Value::Number(length as f64)),
+            Property::data_xxc((length as f64).into()),
         );
         debug_assert!(matches!(result, Ok(true)));
     }
@@ -396,14 +395,12 @@ impl<X> Runtime<X> {
         logger::debug!(event = "runtime.length_of_array_like", ?obj);
         let value = obj
             .get_value(&Symbol::LENGTH.into())
-            .unwrap_or(&Value::Undefined)
-            .clone()
-            .into();
+            .unwrap_or(Value2::UNDEFINED);
         Ok(self.value_to_length(value)? as f64)
     }
 
     //#sec-createlistfromarraylike
-    fn create_vec_from_array_like(&mut self, obj: Value2) -> Result<Vec<Value>, Error> {
+    fn create_vec_from_array_like(&mut self, obj: Value2) -> Result<Vec<Value2>, Error> {
         logger::debug!(event = "runtime.create_vec_from_array_like", ?obj);
         // TODO(feat): validElementTypes
         let obj = match obj {
@@ -415,9 +412,9 @@ impl<X> Runtime<X> {
         let mut values = Vec::with_capacity(len as usize);
         let mut index = 0.0;
         while index < len {
-            let next = obj.get_value(&index.into()).unwrap_or(&Value::Undefined);
+            let next = obj.get_value(&index.into()).unwrap_or(Value2::UNDEFINED);
             // TODO(feat): validElementTypes
-            values.push(next.clone());
+            values.push(next);
             index += 1.0;
         }
         Ok(values)
@@ -438,5 +435,5 @@ struct BuiltinFunctionParams<'a, X> {
     #[allow(unused)]
     name: Handle<String>,
     length: u16,
-    slots: &'a [Value],
+    slots: &'a [Value2],
 }

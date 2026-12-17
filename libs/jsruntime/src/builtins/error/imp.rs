@@ -32,23 +32,20 @@ pub fn constructor<X>(runtime: &mut Runtime<X>, cc: &mut CallContext) -> Result<
 
     object.set_error();
 
-    match cc.arg(0).clone().into() {
-        Value2::UNDEFINED => (),
-        message => {
-            let msg = runtime.value_to_string(message)?;
-            // TODO: error handling
-            let _ = object.define_own_property(
-                Symbol::MESSAGE.into(),
-                Property::data_wxc(Value::String(msg)),
-            );
-        }
+    let message = cc.arg(0).clone().into();
+    if message != Value2::UNDEFINED {
+        let msg = runtime.value_to_string(message)?;
+        // TODO: error handling
+        let _ = object.define_own_property(Symbol::MESSAGE.into(), Property::data_wxc(msg.into()));
     }
 
-    if let Value::Object(value) = cc.args().get(1).unwrap_or(&Value::Undefined) {
+    let options = Value2::from(cc.arg(1).clone());
+    if options.is_object() {
+        let options = options.as_object();
         let key = Symbol::CAUSE.into();
-        if let Some(value) = value.get_value(&key) {
+        if let Some(value) = options.get_value(&key) {
             // TODO: error handling
-            let _ = object.define_own_property(key, Property::data_wxc(value.clone()));
+            let _ = object.define_own_property(key, Property::data_wxc(value));
         }
     }
 
@@ -68,7 +65,7 @@ pub fn error_is_error<X>(_runtime: &mut Runtime<X>, cc: &mut CallContext) -> Res
 pub fn error_prototype_message<X>(_runtime: &mut Runtime<X>, mut prototype: HandleMut<Object>) {
     let _ = prototype.define_own_property(
         Symbol::MESSAGE.into(),
-        Property::data_xxx(Value::String(crate::types::string::EMPTY)),
+        Property::data_xxx(crate::types::string::EMPTY.into()),
     );
 }
 
@@ -76,7 +73,7 @@ pub fn error_prototype_message<X>(_runtime: &mut Runtime<X>, mut prototype: Hand
 pub fn error_prototype_name<X>(_runtime: &mut Runtime<X>, mut prototype: HandleMut<Object>) {
     let _ = prototype.define_own_property(
         Symbol::NAME.into(),
-        Property::data_xxx(Value::String(crate::types::string::EMPTY)),
+        Property::data_xxx(crate::types::string::EMPTY.into()),
     );
 }
 
@@ -86,26 +83,18 @@ pub fn error_prototype_to_string<X>(
     cc: &mut CallContext,
 ) -> Result<Value, Error> {
     logger::debug!(event = "error_prototype_to_string");
-    let object = match cc.this() {
-        Value::None => unreachable!(),
-        Value::Object(object) => object,
+    let object = match cc.this().clone().into() {
+        Value2::NONE => unreachable!(),
+        this if this.is_object() => this.as_object(),
         _ => return type_error!(),
     };
 
-    let name = match object
-        .get_value(&Symbol::NAME.into())
-        .cloned()
-        .map(Value2::from)
-    {
+    let name = match object.get_value(&Symbol::NAME.into()) {
         None | Some(Value2::UNDEFINED) => NAME,
         Some(value) => runtime.value_to_string(value)?,
     };
 
-    let message = match object
-        .get_value(&Symbol::MESSAGE.into())
-        .cloned()
-        .map(Value2::from)
-    {
+    let message = match object.get_value(&Symbol::MESSAGE.into()) {
         None | Some(Value2::UNDEFINED) => crate::types::string::EMPTY,
         Some(value) => runtime.value_to_string(value)?,
     };

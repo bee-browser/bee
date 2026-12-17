@@ -39,7 +39,7 @@ impl<X> Runtime<X> {
             length: {{this.length}},
             slots: &[],
         });
-        self.define_global_property(Symbol::{{symbol}}, Property::data_wxc(Value::Object(func)));
+        self.define_global_property(Symbol::{{symbol}}, Property::data_wxc(func.into()));
 
         {{/if}}
         {{/each}}
@@ -51,7 +51,7 @@ impl<X> Runtime<X> {
     }
 
     fn define_constructor(&mut self, symbol: Symbol, constructor: HandleMut<Object>) {
-        self.define_global_property(symbol, Property::data_xxx(Value::Object(constructor)));
+        self.define_global_property(symbol, Property::data_xxx(constructor.into()));
     }
 }
 

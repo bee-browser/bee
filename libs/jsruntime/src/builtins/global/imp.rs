@@ -6,29 +6,30 @@ use crate::Error;
 use crate::Runtime;
 use crate::types::CallContext;
 use crate::types::Value;
+use crate::types::Value2;
 use crate::types::object::Property;
 
 //#sec-globalthis global.property
 pub fn global_global_this<X>(runtime: &mut Runtime<X>) {
-    let prop = Property::data_wxc(Value::Object(runtime.builtins.global_object));
+    let prop = Property::data_wxc(runtime.builtins.global_object.into());
     runtime.define_global_property(Symbol::GLOBAL_THIS, prop);
 }
 
 //#sec-value-properties-of-the-global-object-infinity global.property
 pub fn global_infinity<X>(runtime: &mut Runtime<X>) {
-    let prop = Property::data_xxx(Value::Number(f64::INFINITY));
+    let prop = Property::data_xxx(Value2::INFINITY);
     runtime.define_global_property(Symbol::INFINITY, prop);
 }
 
 //#sec-value-properties-of-the-global-object-nan global.property
 pub fn global_nan<X>(runtime: &mut Runtime<X>) {
-    let prop = Property::data_xxx(Value::Number(f64::NAN));
+    let prop = Property::data_xxx(Value2::NAN);
     runtime.define_global_property(Symbol::NAN, prop);
 }
 
 //#sec-undefined global.property
 pub fn global_undefined<X>(runtime: &mut Runtime<X>) {
-    let prop = Property::data_xxx(Value::Undefined);
+    let prop = Property::data_xxx(Value2::UNDEFINED);
     runtime.define_global_property(Symbol::KEYWORD_UNDEFINED, prop);
 }
 
