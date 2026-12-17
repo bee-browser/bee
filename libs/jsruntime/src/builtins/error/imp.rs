@@ -13,6 +13,7 @@ use crate::types::Object;
 use crate::types::Property;
 use crate::types::String;
 use crate::types::Value;
+use crate::types::Value2;
 
 use super::logger;
 
@@ -31,8 +32,8 @@ pub fn constructor<X>(runtime: &mut Runtime<X>, cc: &mut CallContext) -> Result<
 
     object.set_error();
 
-    match cc.args().first().unwrap_or(&Value::Undefined) {
-        Value::Undefined => (),
+    match cc.arg(0).clone().into() {
+        Value2::UNDEFINED => (),
         message => {
             let msg = runtime.value_to_string(message)?;
             // TODO: error handling
@@ -91,13 +92,21 @@ pub fn error_prototype_to_string<X>(
         _ => return type_error!(),
     };
 
-    let name = match object.get_value(&Symbol::NAME.into()) {
-        None | Some(Value::Undefined) => NAME,
+    let name = match object
+        .get_value(&Symbol::NAME.into())
+        .cloned()
+        .map(Value2::from)
+    {
+        None | Some(Value2::UNDEFINED) => NAME,
         Some(value) => runtime.value_to_string(value)?,
     };
 
-    let message = match object.get_value(&Symbol::MESSAGE.into()) {
-        None | Some(Value::Undefined) => crate::types::string::EMPTY,
+    let message = match object
+        .get_value(&Symbol::MESSAGE.into())
+        .cloned()
+        .map(Value2::from)
+    {
+        None | Some(Value2::UNDEFINED) => crate::types::string::EMPTY,
         Some(value) => runtime.value_to_string(value)?,
     };
 

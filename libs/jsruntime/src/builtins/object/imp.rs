@@ -225,7 +225,7 @@ impl<X> Runtime<X> {
     // 7.1.19 ToPropertyKey ( argument )
     fn value_to_property_key(&mut self, value: &Value) -> Result<PropertyKey, Error> {
         // TODO: ToPrimitive(value, STRING)
-        let string = self.value_to_string(value)?;
+        let string = self.value_to_string(value.clone().into())?;
         // TODO(perf): inefficient
         let symbol = self.symbol_registry.intern_utf16(string.make_utf16());
         Ok(symbol.into())
