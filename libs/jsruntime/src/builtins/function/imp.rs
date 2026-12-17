@@ -52,6 +52,7 @@ pub fn function_prototype_apply<X>(
         }
         args => {
             let args = catch!(runtime.create_vec_from_array_like(args); runtime, retv);
+            let args: Vec<Value> = args.into_iter().map(Value::from).collect();
             // TODO: PrepareForTailCall()
             runtime.call(cc, func, this, &args, retv)
         }
@@ -74,7 +75,7 @@ pub fn function_prototype_bind<X>(
     let bound_func = runtime.bound_function_create(target, this, args)?;
     let length = match target.get_own_property(&Symbol::LENGTH.into()) {
         Some(prop) => {
-            let target_length = runtime.value_to_length(prop.value().clone().into())?;
+            let target_length = runtime.value_to_length(prop.value())?;
             if target_length > args.len() as u64 {
                 target_length - args.len() as u64
             } else {
@@ -87,9 +88,9 @@ pub fn function_prototype_bind<X>(
     runtime.set_function_length(bound_func, length as u16);
     let target_name = target
         .get_value(&Symbol::NAME.into())
-        .unwrap_or(&Value::Undefined);
-    if let Value::String(name) = target_name {
-        runtime.set_function_name(bound_func, *name);
+        .unwrap_or(Value2::UNDEFINED);
+    if target_name.is_string() {
+        runtime.set_function_name(bound_func, target_name.as_string());
     }
     Ok(Value::Object(bound_func))
 }

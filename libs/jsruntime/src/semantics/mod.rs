@@ -25,10 +25,10 @@ use jsparser::syntax::UpdateOperator;
 use crate::Error as RuntimeError;
 use crate::ProgramId;
 use crate::Runtime;
-use crate::Value;
 use crate::lambda::LambdaId;
 use crate::lambda::LambdaKind;
 use crate::types::Property;
+use crate::types::Value2 as Value;
 
 use scope::ScopeTreeBuilder;
 
@@ -1285,7 +1285,7 @@ where
             // `function.commands` must be rewritten to throw the "Error".
             let result = self
                 .support
-                .define_global_property(symbol, Property::data_wec(Value::Undefined));
+                .define_global_property(symbol, Property::data_wec(Value::UNDEFINED));
             debug_assert!(matches!(result, Ok(true)));
             // TODO: this
             if !globals_in_global_scope.contains(&symbol) {

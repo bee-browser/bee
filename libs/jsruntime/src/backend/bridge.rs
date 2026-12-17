@@ -659,7 +659,7 @@ pub(crate) extern "C" fn runtime_get_value_by_symbol<X>(
 
     match object.get_value(&key) {
         Some(v) => {
-            *retv = v.clone();
+            *retv = v.into();
             Status::Normal
         }
         None if strict => {
@@ -687,7 +687,7 @@ pub(crate) extern "C" fn runtime_get_value_by_number<X>(
 
     match object.get_value(&key) {
         Some(v) => {
-            *retv = v.clone();
+            *retv = v.into();
             Status::Normal
         }
         None if strict => {
@@ -719,7 +719,7 @@ pub(crate) extern "C" fn runtime_get_value_by_value<X>(
 
     match object.get_value(&key) {
         Some(v) => {
-            *retv = v.clone();
+            *retv = v.into();
             Status::Normal
         }
         None if strict => {
@@ -743,7 +743,7 @@ pub(crate) extern "C" fn runtime_set_value_by_symbol<X>(
     let object = into_object!(object);
     debug_assert_ne!(key, 0);
     let key = PropertyKey::from(key);
-    object.set_value(&key, value);
+    object.set_value(&key, value.clone().into());
     Status::Normal
 }
 
@@ -757,7 +757,7 @@ pub(crate) extern "C" fn runtime_set_value_by_number<X>(
     let object = into_object!(object);
     debug_assert!(f64::is_finite(key));
     let key = PropertyKey::from(key);
-    object.set_value(&key, value);
+    object.set_value(&key, value.clone().into());
     Status::Normal
 }
 
@@ -776,7 +776,7 @@ pub(crate) extern "C" fn runtime_set_value_by_value<X>(
             return Status::Exception;
         }
     };
-    object.set_value(&key, value);
+    object.set_value(&key, value.clone().into());
     Status::Normal
 }
 
@@ -809,7 +809,7 @@ pub(crate) extern "C" fn runtime_create_data_property_by_symbol<X>(
     debug_assert_ne!(key, 0);
     let key = PropertyKey::from(key);
 
-    match runtime.create_data_property(object, &key, value) {
+    match runtime.create_data_property(object, &key, value.clone().into()) {
         Ok(success) => {
             *retv = success.into();
             Status::Normal
@@ -836,7 +836,7 @@ pub(crate) extern "C" fn runtime_create_data_property_by_number<X>(
     debug_assert!(f64::is_finite(key));
     let key = PropertyKey::from(key);
 
-    match runtime.create_data_property(object, &key, value) {
+    match runtime.create_data_property(object, &key, value.clone().into()) {
         Ok(success) => {
             *retv = success.into();
             Status::Normal
@@ -867,7 +867,7 @@ pub(crate) extern "C" fn runtime_create_data_property_by_value<X>(
         }
     };
 
-    match runtime.create_data_property(object, &key, value) {
+    match runtime.create_data_property(object, &key, value.clone().into()) {
         Ok(success) => {
             *retv = success.into();
             Status::Normal
@@ -911,7 +911,7 @@ pub(crate) extern "C" fn runtime_push_value<X>(
 
     let target = into_object!(target);
 
-    match runtime.push_value(target, value) {
+    match runtime.push_value(target, value.clone().into()) {
         Ok(()) => {
             *retv = Value::None;
             Status::Normal

@@ -38,10 +38,8 @@ pub fn constructor<X>(runtime: &mut Runtime<X>, cc: &mut CallContext) -> Result<
         let length = string.len();
         object.set_string(string);
         // TODO: check the result
-        let result = object.define_own_property(
-            Symbol::LENGTH.into(),
-            Property::data_xxc(Value::Number(length as f64)),
-        );
+        let result =
+            object.define_own_property(Symbol::LENGTH.into(), Property::data_xxc(length.into()));
         debug_assert!(matches!(result, Ok(true)));
         Ok(Value::Object(object))
     } else {
@@ -625,10 +623,8 @@ impl<X> Runtime<X> {
             let length = string.len();
             object.set_string(string);
             // TODO: check the result
-            let _ = object.define_own_property(
-                Symbol::LENGTH.into(),
-                Property::data_xxc(Value::Number(length as f64)),
-            );
+            let _ = object
+                .define_own_property(Symbol::LENGTH.into(), Property::data_xxc(length.into()));
             Ok(Value::Object(object))
         } else {
             Ok(Value::String(string))
