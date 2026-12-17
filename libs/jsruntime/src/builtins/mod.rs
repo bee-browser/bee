@@ -403,12 +403,12 @@ impl<X> Runtime<X> {
     }
 
     //#sec-createlistfromarraylike
-    fn create_vec_from_array_like(&mut self, obj: &Value) -> Result<Vec<Value>, Error> {
+    fn create_vec_from_array_like(&mut self, obj: Value2) -> Result<Vec<Value>, Error> {
         logger::debug!(event = "runtime.create_vec_from_array_like", ?obj);
         // TODO(feat): validElementTypes
         let obj = match obj {
-            Value::None => unreachable!(),
-            Value::Object(v) => *v,
+            Value2::NONE => unreachable!(),
+            _ if obj.is_object() => obj.as_object(),
             _ => return type_error!(),
         };
         let len = self.length_of_array_like(obj)?;
@@ -424,7 +424,7 @@ impl<X> Runtime<X> {
     }
 }
 
-//#sec-requireobjectcoercible
+// #sec-requireobjectcoercible
 fn require_object_coercible(value: Value2) -> Result<(), Error> {
     match value {
         Value2::NONE => unreachable!(),

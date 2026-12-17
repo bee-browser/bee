@@ -13,6 +13,7 @@ use crate::types::Closure;
 use crate::types::Object;
 use crate::types::Status;
 use crate::types::Value;
+use crate::types::Value2;
 
 use super::logger;
 
@@ -43,9 +44,9 @@ pub fn function_prototype_apply<X>(
     logger::debug!(event = "function_prototype_apply");
     let func = catch!(runtime.this_func(cc.this()); runtime, retv);
     let this = cc.arg(0);
-    match cc.arg(1) {
-        Value::None => unreachable!(),
-        Value::Undefined | Value::Null => {
+    match cc.arg(1).clone().into() {
+        Value2::NONE => unreachable!(),
+        Value2::UNDEFINED | Value2::NULL => {
             // TODO: PrepareForTailCall()
             runtime.call(cc, func, this, &[], retv)
         }
