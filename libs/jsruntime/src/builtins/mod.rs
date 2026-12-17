@@ -267,7 +267,7 @@ impl<X> Runtime<X> {
     }
 
     // #sec-tonumeric
-    fn value_to_numeric(&mut self, value: &Value) -> Result<f64, Error> {
+    fn value_to_numeric(&mut self, value: Value2) -> Result<f64, Error> {
         logger::debug!(event = "runtime.value_to_numeric", ?value);
         // TODO(feat): ToPrimitive(value, NUMBER)
         // TODO(feat): BigInt
@@ -276,23 +276,26 @@ impl<X> Runtime<X> {
 
     // #sec-tonumber
     // TODO: code clone, see backend::bridge::runtime_to_numeric
-    fn value_to_number(&mut self, value: &Value) -> Result<f64, Error> {
+    fn value_to_number(&mut self, value: Value2) -> Result<f64, Error> {
         logger::debug!(event = "runtime.value_to_number", ?value);
         match value {
-            Value::None => unreachable!("Value::None"),
-            Value::Undefined => Ok(f64::NAN),
-            Value::Null => Ok(0.0),
-            Value::Boolean(true) => Ok(1.0),
-            Value::Boolean(false) => Ok(0.0),
-            Value::Number(value) => Ok(*value),
-            Value::String(_value) => runtime_todo!(),
+            Value2::NONE => unreachable!("Value::NONE"),
+            Value2::UNDEFINED => Ok(f64::NAN),
+            Value2::NULL => Ok(0.0),
+            Value2::TRUE => Ok(1.0),
+            Value2::FALSE => Ok(0.0),
+            _ if value.is_string() => runtime_todo!(),
             // TODO(feat): 7.1.1 ToPrimitive()
-            Value::Object(_) => Ok(f64::NAN),
+            _ if value.is_object() => Ok(f64::NAN),
+            _ => {
+                debug_assert!(value.is_number());
+                Ok(value.as_f64())
+            }
         }
     }
 
-    // 7.1.5 ToIntegerOrInfinity ( argument )
-    fn value_to_integer_or_infinity(&mut self, value: &Value) -> Result<f64, Error> {
+    // #sec-tointegerorinfinity
+    fn value_to_integer_or_infinity(&mut self, value: Value2) -> Result<f64, Error> {
         logger::debug!(event = "runtime.value_to_integer_or_infinity", ?value);
         let number = self.value_to_number(value)?;
         if number.is_nan() || number == 0.0 || number == -0.0 {
@@ -304,8 +307,8 @@ impl<X> Runtime<X> {
         }
     }
 
-    // 7.1.20 ToLength ( argument )
-    fn value_to_length(&mut self, value: &Value) -> Result<u64, Error> {
+    // #sec-tolength
+    fn value_to_length(&mut self, value: Value2) -> Result<u64, Error> {
         logger::debug!(event = "runtime.value_to_length", ?value);
         let len = self.value_to_integer_or_infinity(value)?;
         if len < 0.0 {
@@ -320,7 +323,7 @@ impl<X> Runtime<X> {
         a.concat(b, &mut self.heap)
     }
 
-    //#sec-tostring
+    // #sec-tostring
     // TODO: code clone, see backend::bridge::runtime_to_string
     pub(crate) fn value_to_string(&mut self, value: Value2) -> Result<Handle<String>, Error> {
         logger::debug!(event = "runtime.value_to_string", ?value);
@@ -393,7 +396,9 @@ impl<X> Runtime<X> {
         logger::debug!(event = "runtime.length_of_array_like", ?obj);
         let value = obj
             .get_value(&Symbol::LENGTH.into())
-            .unwrap_or(&Value::Undefined);
+            .unwrap_or(&Value::Undefined)
+            .clone()
+            .into();
         Ok(self.value_to_length(value)? as f64)
     }
 
