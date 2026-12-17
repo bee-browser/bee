@@ -15,7 +15,7 @@ base = { path = "../../libs/base" }
 clap = { version = "4.6.10", features = ["env", "derive", "wrap_help"] }
 cranelift-codegen = "0.138.0"
 cranelift-reader = "0.138.0"
-itertools = "0.15.0"
+itertools = "0.16.0"
 jsruntime = { path = "../../libs/jsruntime" }
 logging = { path = "../../libs/logging" }
 object = { version = "0.41.0", features = ["write", "elf", "std"] }
