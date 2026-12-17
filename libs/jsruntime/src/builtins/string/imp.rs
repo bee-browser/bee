@@ -12,6 +12,7 @@ use crate::types::CallContext;
 use crate::types::Property;
 use crate::types::String;
 use crate::types::Value;
+use crate::types::Value2;
 use crate::types::string::EMPTY;
 use crate::types::string::SPACE;
 
@@ -26,7 +27,7 @@ pub fn constructor<X>(runtime: &mut Runtime<X>, cc: &mut CallContext) -> Result<
     } else {
         // TODO(feat): context.new_target().is_some() &&
         // context.args().first().unwrap().is_symbol()
-        runtime.value_to_string(cc.args().first().unwrap())?
+        runtime.value_to_string(cc.arg(0).clone().into())?
     };
     if let Value::Object(new_target) = cc.new_target() {
         let proto = runtime
@@ -106,7 +107,7 @@ pub fn string_prototype_at<X>(
     cc: &mut CallContext,
 ) -> Result<Value, Error> {
     logger::debug!(event = "string_prototype_at");
-    let o = cc.this();
+    let o = cc.this().clone().into();
     require_object_coercible(o)?;
     let s = runtime.value_to_string(o)?;
     let len = s.len() as f64;
@@ -132,7 +133,7 @@ pub fn string_prototype_char_at<X>(
     cc: &mut CallContext,
 ) -> Result<Value, Error> {
     logger::debug!(event = "string_prototype_char_at");
-    let o = cc.this();
+    let o = cc.this().clone().into();
     require_object_coercible(o)?;
     let s = runtime.value_to_string(o)?;
     let pos = cc.args().first().unwrap_or(&Value::Undefined);
@@ -153,7 +154,7 @@ pub fn string_prototype_char_code_at<X>(
     cc: &mut CallContext,
 ) -> Result<Value, Error> {
     logger::debug!(event = "string_prototype_char_code_at");
-    let o = cc.this();
+    let o = cc.this().clone().into();
     require_object_coercible(o)?;
     let s = runtime.value_to_string(o)?;
     let pos = cc.args().first().unwrap_or(&Value::Undefined);
@@ -172,7 +173,7 @@ pub fn string_prototype_code_point_at<X>(
     cc: &mut CallContext,
 ) -> Result<Value, Error> {
     logger::debug!(event = "string_prototype_code_point_at");
-    let o = cc.this();
+    let o = cc.this().clone().into();
     require_object_coercible(o)?;
     let s = runtime.value_to_string(o)?;
     let pos = cc.args().first().unwrap_or(&Value::Undefined);
@@ -194,14 +195,14 @@ pub fn string_prototype_concat<X>(
     let mut s = None;
     // TODO(refactor): process in the reverse order
     for arg in cc.args().iter().rev() {
-        let r = runtime.value_to_string(arg)?;
+        let r = runtime.value_to_string(arg.clone().into())?;
         s = if let Some(s) = s {
             Some(runtime.concat_strings(r, s))
         } else {
             Some(r)
         };
     }
-    let o = cc.this();
+    let o = cc.this().clone().into();
     require_object_coercible(o)?;
     let r = runtime.value_to_string(o)?;
     let s = if let Some(s) = s {
@@ -219,13 +220,13 @@ pub fn string_prototype_ends_with<X>(
 ) -> Result<Value, Error> {
     logger::debug!(event = "string_prototype_ends_with");
 
-    let o = cc.this();
+    let o = cc.this().clone().into();
     require_object_coercible(o)?;
     let s = runtime.value_to_string(o)?;
 
     let args = cc.args();
 
-    let search_str = args.first().unwrap_or(&Value::Undefined);
+    let search_str = args.first().unwrap_or(&Value::Undefined).clone().into();
     // TODO(feat): RegExp
     let search_str = runtime.value_to_string(search_str)?;
 
@@ -264,13 +265,13 @@ pub fn string_prototype_includes<X>(
 ) -> Result<Value, Error> {
     logger::debug!(event = "string_prototype_includes");
 
-    let o = cc.this();
+    let o = cc.this().clone().into();
     require_object_coercible(o)?;
     let s = runtime.value_to_string(o)?;
 
     let args = cc.args();
 
-    let search_str = args.first().unwrap_or(&Value::Undefined);
+    let search_str = args.first().unwrap_or(&Value::Undefined).clone().into();
     // TODO(feat): RegExp
     let search_str = runtime.value_to_string(search_str)?;
 
@@ -291,13 +292,13 @@ pub fn string_prototype_index_of<X>(
 ) -> Result<Value, Error> {
     logger::debug!(event = "string_prototype_index_of");
 
-    let o = cc.this();
+    let o = cc.this().clone().into();
     require_object_coercible(o)?;
     let s = runtime.value_to_string(o)?;
 
     let args = cc.args();
 
-    let search_str = args.first().unwrap_or(&Value::Undefined);
+    let search_str = args.first().unwrap_or(&Value::Undefined).clone().into();
     let search_str = runtime.value_to_string(search_str)?;
 
     let position = args.get(1).unwrap_or(&Value::Undefined);
@@ -317,7 +318,7 @@ pub fn string_prototype_is_well_formed<X>(
 ) -> Result<Value, Error> {
     logger::debug!(event = "string_prototype_is_well_formed");
 
-    let o = cc.this();
+    let o = cc.this().clone().into();
     require_object_coercible(o)?;
     let s = runtime.value_to_string(o)?;
 
@@ -331,13 +332,13 @@ pub fn string_prototype_last_index_of<X>(
 ) -> Result<Value, Error> {
     logger::debug!(event = "string_prototype_last_index_of");
 
-    let o = cc.this();
+    let o = cc.this().clone().into();
     require_object_coercible(o)?;
     let s = runtime.value_to_string(o)?;
 
     let args = cc.args();
 
-    let search_str = args.first().unwrap_or(&Value::Undefined);
+    let search_str = args.first().unwrap_or(&Value::Undefined).clone().into();
     let search_str = runtime.value_to_string(search_str)?;
 
     let position = args.get(1).unwrap_or(&Value::Undefined);
@@ -386,7 +387,7 @@ fn string_padding_builtins_impl<X>(
     cc: &mut CallContext,
     placement: PaddingPlacement,
 ) -> Result<Value, Error> {
-    let o = cc.this();
+    let o = cc.this().clone().into();
     require_object_coercible(o)?;
     let s = runtime.value_to_string(o)?;
 
@@ -404,9 +405,9 @@ fn string_padding_builtins_impl<X>(
         return runtime_todo!();
     }
 
-    let fill_string = args.get(1).unwrap_or(&Value::Undefined);
+    let fill_string = args.get(1).unwrap_or(&Value::Undefined).clone().into();
     let fill_string = match fill_string {
-        Value::Undefined => SPACE,
+        Value2::UNDEFINED => SPACE,
         _ => runtime.value_to_string(fill_string)?,
     };
 
@@ -449,7 +450,7 @@ pub fn string_prototype_repeat<X>(
 ) -> Result<Value, Error> {
     logger::debug!(event = "string_prototype_repeat");
 
-    let o = cc.this();
+    let o = cc.this().clone().into();
     require_object_coercible(o)?;
     let s = runtime.value_to_string(o)?;
 
@@ -481,13 +482,13 @@ pub fn string_prototype_starts_with<X>(
 ) -> Result<Value, Error> {
     logger::debug!(event = "string_prototype_starts_with");
 
-    let o = cc.this();
+    let o = cc.this().clone().into();
     require_object_coercible(o)?;
     let s = runtime.value_to_string(o)?;
 
     let args = cc.args();
 
-    let search_str = args.first().unwrap_or(&Value::Undefined);
+    let search_str = args.first().unwrap_or(&Value::Undefined).clone().into();
     // TODO(feat): RegExp
     let search_str = runtime.value_to_string(search_str)?;
 
@@ -526,7 +527,7 @@ pub fn string_prototype_substring<X>(
 ) -> Result<Value, Error> {
     logger::debug!(event = "string_prototype_substring");
 
-    let o = cc.this();
+    let o = cc.this().clone().into();
     require_object_coercible(o)?;
     let s = runtime.value_to_string(o)?;
 
@@ -591,7 +592,7 @@ fn trim_string<X>(
     start: bool,
     end: bool,
 ) -> Result<Value, Error> {
-    let o = cc.this();
+    let o = cc.this().clone().into();
     require_object_coercible(o)?;
     let s = runtime.value_to_string(o)?;
     Ok(Value::String(runtime.trim_string(s, start, end)?))
@@ -617,7 +618,7 @@ impl<X> Runtime<X> {
             Some(v) => {
                 // TODO: a. If NewTarget is undefined and value is a Symbol,
                 // return SymbolDescriptiveString(value).
-                self.value_to_string(v)?
+                self.value_to_string(v.clone().into())?
             }
             None => EMPTY,
         };

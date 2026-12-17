@@ -18,6 +18,7 @@ use crate::types::Object;
 use crate::types::Property;
 use crate::types::String;
 use crate::types::Value;
+use crate::types::Value2;
 
 use crate::logger;
 
@@ -37,8 +38,8 @@ pub fn constructor<X>(runtime: &mut Runtime<X>, cc: &mut CallContext) -> Result<
 
     object.set_error();
 
-    match args.first().unwrap_or(&Value::Undefined) {
-        Value::Undefined => (),
+    match args.first().unwrap_or(&Value::Undefined).clone().into() {
+        Value2::UNDEFINED => (),
         message => {
             let msg = runtime.value_to_string(message)?;
             // TODO: error handling

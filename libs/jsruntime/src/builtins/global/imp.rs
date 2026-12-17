@@ -53,7 +53,7 @@ pub fn is_nan<X>(runtime: &mut Runtime<X>, cc: &mut CallContext) -> Result<Value
 
 //#sec-parsefloat-string global.function
 pub fn parse_float<X>(runtime: &mut Runtime<X>, cc: &mut CallContext) -> Result<Value, Error> {
-    let string = cc.args().first().unwrap_or(&Value::Undefined);
+    let string = cc.arg(0).clone().into();
     let input_string = runtime.value_to_string(string)?;
     let trimmed_string = runtime.trim_string(input_string, true, false)?;
     // TODO: 11.1.6 Static Semantics: ParseText ( sourceText, goalSymbol )
@@ -69,7 +69,7 @@ pub fn parse_float<X>(runtime: &mut Runtime<X>, cc: &mut CallContext) -> Result<
 //#sec-parseint-string-radix global.function
 pub fn parse_int<X>(runtime: &mut Runtime<X>, cc: &mut CallContext) -> Result<Value, Error> {
     // TODO: impl
-    let string = cc.args().first().unwrap_or(&Value::Undefined);
+    let string = cc.arg(0).clone().into();
     let input_string = runtime.value_to_string(string)?;
     let s = runtime.trim_string(input_string, true, false)?;
     let radix = cc.args().get(1).unwrap_or(&Value::Undefined);

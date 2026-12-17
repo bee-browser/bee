@@ -343,7 +343,7 @@ pub(crate) extern "C" fn runtime_to_string<X>(
     value: &Value,
 ) -> Handle<String> {
     logger::debug!(event = "runtime_to_string", ?value);
-    runtime.value_to_string(value).unwrap()
+    runtime.value_to_string(value.clone().into()).unwrap()
 }
 
 // 6.1.6.1.20 Number::toString ( x, radix )
