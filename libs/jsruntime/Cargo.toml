@@ -17,7 +17,7 @@ cranelift-module = "0.138.0"
 cranelift-jit = "0.138.0"
 cranelift-native = "0.138.0"
 indexmap = "2.14.2"
-itertools = "0.15.0"
+itertools = "0.16.0"
 jsgc = { path = "../jsgc" }
 jsgc-derive = { path = "../jsgc-derive" }
 jsparser = { path = "../jsparser", features = ["location"] }
