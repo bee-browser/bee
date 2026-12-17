@@ -73,7 +73,7 @@ pub fn function_prototype_bind<X>(
     let bound_func = runtime.bound_function_create(target, this, args)?;
     let length = match target.get_own_property(&Symbol::LENGTH.into()) {
         Some(prop) => {
-            let target_length = runtime.value_to_length(prop.value())?;
+            let target_length = runtime.value_to_length(prop.value().clone().into())?;
             if target_length > args.len() as u64 {
                 target_length - args.len() as u64
             } else {
