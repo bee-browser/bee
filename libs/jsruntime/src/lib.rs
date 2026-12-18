@@ -624,8 +624,7 @@ impl<X> Runtime<X> {
                 ClassElementKind::StaticField => {
                     let value = if let Some(initializer) = element.value {
                         debug_assert!(initializer.is_callable());
-                        let status =
-                            self.call(cc, initializer, &Value::Object(constructor), &[], retv);
+                        let status = self.call(cc, initializer, &constructor.into(), &[], retv);
                         if matches!(status, Status::Exception) {
                             return status;
                         }
@@ -640,7 +639,7 @@ impl<X> Runtime<X> {
                 ClassElementKind::StaticBlock => {
                     let block = element.value.unwrap();
                     debug_assert!(block.is_callable());
-                    let status = self.call(cc, block, &Value::Object(constructor), &[], retv);
+                    let status = self.call(cc, block, &constructor.into(), &[], retv);
                     if matches!(status, Status::Exception) {
                         return status;
                     }
@@ -757,7 +756,7 @@ impl<X> Runtime<X> {
         for field in initializer.fields() {
             let value = match field.initializer {
                 Some(initializer) => {
-                    let status = self.call(cc, initializer, &Value::Object(this), &[], retv);
+                    let status = self.call(cc, initializer, &this.into(), &[], retv);
                     if !matches!(status, Status::Normal) {
                         debug_assert!(matches!(status, Status::Exception));
                         return status;
@@ -775,12 +774,14 @@ impl<X> Runtime<X> {
         Status::Normal
     }
 
-    //#sec-instanceofoperator
-    fn instanceof(&self, value: &Value, target: &Value) -> Result<bool, Error> {
-        let target = match target {
-            Value::Object(target) => *target,
-            _ => return type_error!(),
-        };
+    // #sec-instanceofoperator
+    fn instanceof(&self, value: Value2, target: Value2) -> Result<bool, Error> {
+        if !target.is_object() {
+            return type_error!();
+        }
+
+        let target = target.as_object();
+
         // TODO(feat): target.hasInstance(value)
         if !target.is_callable() {
             return type_error!();
@@ -789,20 +790,20 @@ impl<X> Runtime<X> {
         self.ordinary_has_instance(target, value)
     }
 
-    //#sec-ordinaryhasinstance
+    // #sec-ordinaryhasinstance
     fn ordinary_has_instance(
         &self,
         ctor: HandleMut<Object>,
-        instance: &Value,
+        instance: Value2,
     ) -> Result<bool, Error> {
         if !ctor.is_callable() {
             return Ok(false);
         }
         // TODO(feat): [[BoundTargetFunction]]
-        let mut instance = match instance {
-            Value::Object(instance) => *instance,
-            _ => return Ok(false),
-        };
+        if !instance.is_object() {
+            return Ok(false);
+        }
+        let mut instance = instance.as_object();
         let proto = match ctor.get_value(&Symbol::PROTOTYPE.into()) {
             Some(value) if value.is_object() => value.as_object(),
             _ => return type_error!(),

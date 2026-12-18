@@ -54,11 +54,13 @@ macro_rules! type_error {
         error!($crate::ErrorKind::TypeError, $message)
     };
     ($runtime:expr, $retv:expr) => {{
-        *$retv = $crate::Value::Object($runtime.create_type_error(None));
+        *$retv = $runtime.create_type_error(None).into();
         $crate::Status::Exception
     }};
     ($runtime:expr, $retv:expr, $message:literal) => {{
-        *$retv = $crate::Value::Object($runtime.create_type_error(Some(const_string!($message))));
+        *$retv = $runtime
+            .create_type_error(Some(const_string!($message)))
+            .into();
         $crate::Status::Exception
     }};
 }
@@ -80,12 +82,13 @@ macro_rules! reference_error {
         error!($crate::ErrorKind::ReferenceError, $message)
     };
     ($runtime:expr, $retv:expr) => {{
-        *$retv = $crate::Value::Object($runtime.create_reference_error(None));
+        *$retv = $runtime.create_reference_error(None).into();
         $crate::Status::Exception
     }};
     ($runtime:expr, $retv:expr, $message:literal) => {{
-        *$retv =
-            $crate::Value::Object($runtime.create_reference_error(Some(const_string!($message))));
+        *$retv = $runtime
+            .create_reference_error(Some(const_string!($message)))
+            .into();
         $crate::Status::Exception
     }};
 }
