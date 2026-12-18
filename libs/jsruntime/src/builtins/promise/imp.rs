@@ -11,6 +11,7 @@ use crate::types::CallContext;
 use crate::types::Object;
 use crate::types::Status;
 use crate::types::Value;
+use crate::types::Value2;
 
 use super::BuiltinFunctionParams;
 use super::logger;
@@ -47,7 +48,7 @@ pub fn constructor<X>(runtime: &mut Runtime<X>, cc: &mut CallContext) -> Result<
         &[Value::Object(resolve), Value::Object(reject)],
         &mut retv,
     ) {
-        runtime.emit_promise_rejected(object, retv);
+        runtime.emit_promise_rejected(object, retv.into());
     }
 
     Ok(Value::Object(object))
@@ -125,14 +126,14 @@ fn promise_resolve_sync<X>(runtime: &mut Runtime<X>, cc: &mut CallContext) -> Re
     };
     debug_assert!(runtime.is_promise_object(promise));
 
-    match cc.arg(0) {
-        Value::Object(object) if *object == promise => type_error!(),
-        // TODO: the 'then' property
-        resolution => {
-            // TODO: fullfill_promise
-            runtime.emit_promise_resolved(promise, resolution.clone());
-            Ok(Value::Undefined)
-        }
+    let resolution: Value2 = cc.arg(0).clone().into();
+    // TODO: the 'then' property
+    if resolution.is_object() && resolution.as_object() == promise {
+        type_error!()
+    } else {
+        // TODO: fullfill_promise
+        runtime.emit_promise_resolved(promise, resolution);
+        Ok(Value::Undefined)
     }
 }
 
@@ -155,8 +156,8 @@ extern "C" fn promise_reject<X>(
     };
     debug_assert!(runtime.is_promise_object(promise));
 
-    let error = cc.arg(0);
-    runtime.emit_promise_rejected(promise, error.clone());
+    let error = cc.arg(0).clone().into();
+    runtime.emit_promise_rejected(promise, error);
     *retv = Value::Undefined;
     Status::Normal
 }
