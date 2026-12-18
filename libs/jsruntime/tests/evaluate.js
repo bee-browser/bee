@@ -33,21 +33,21 @@ async function main(args, options) {
   function mapValue(value, strings) {
     if (strings.includes(value)) {
       const index = strings.indexOf(value);
-      return `Value::String(Handle::from_ref(&STRING${index}))`;
+      return `Value::from(Handle::from_ref(&STRING${index}))`;
     }
     switch (value) {
       case undefined:
         return undefined;
       case 'undefined':
-        return 'Value::Undefined';
+        return 'Value::UNDEFINED';
       case 'null':
-        return 'Value::Null';
+        return 'Value::NULL';
       case 'NaN':
-        return 'Value::Number(f64::NAN)';
+        return 'Value::NAN';
       case 'Infinity':
-        return 'Value::Number(f64::INFINITY)';
+        return 'Value::INFINITY';
       case '-Infinity':
-        return 'Value::Number(-f64::INFINITY)';
+        return 'Value::from(-f64::INFINITY)';
       case 'object':
         return 'Value::dummy_object()';
       default:
