@@ -709,7 +709,7 @@ pub(crate) extern "C" fn runtime_get_value_by_value<X>(
     retv: &mut Value,
 ) -> Status {
     let object = into_object!(object);
-    let key = match runtime.make_property_key(key) {
+    let key = match runtime.make_property_key(key.clone().into()) {
         Ok(key) => key,
         Err(err) => {
             *retv = runtime.create_exception(err);
@@ -769,7 +769,7 @@ pub(crate) extern "C" fn runtime_set_value_by_value<X>(
     retv: &mut Value,
 ) -> Status {
     let object = into_object!(object);
-    let key = match runtime.make_property_key(key) {
+    let key = match runtime.make_property_key(key.clone().into()) {
         Ok(key) => key,
         Err(err) => {
             *retv = runtime.create_exception(err);
@@ -859,7 +859,7 @@ pub(crate) extern "C" fn runtime_create_data_property_by_value<X>(
     // TODO(refactor): generate ffi-conversion code by script
 
     let object = into_object!(object);
-    let key = match runtime.make_property_key(key) {
+    let key = match runtime.make_property_key(key.clone().into()) {
         Ok(key) => key,
         Err(err) => {
             *retv = runtime.create_exception(err);
@@ -889,7 +889,7 @@ pub(crate) extern "C" fn runtime_copy_data_properties<X>(
     // TODO(refactor): generate ffi-conversion code by script
     let target = into_object!(target);
 
-    match runtime.copy_data_properties(target, source) {
+    match runtime.copy_data_properties(target, source.clone().into()) {
         Ok(()) => {
             *retv = Value::None;
             Status::Normal

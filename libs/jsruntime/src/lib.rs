@@ -44,7 +44,7 @@ pub use backend::CompileError;
 pub use lambda::LambdaId; // TODO: private
 pub use types::String;
 pub use types::Value;
-use types::Value2;
+pub use types::Value2;
 
 logging::define_logger! {}
 
@@ -190,7 +190,7 @@ impl<X> Runtime<X> {
     /// Evaluates statements in a program.
     ///
     /// Functions in a program must be compiled by [`Runtime::compile()`] before the evaluation.
-    pub fn evaluate(&mut self, program_id: ProgramId) -> Result<Value, Value> {
+    pub fn evaluate(&mut self, program_id: ProgramId) -> Result<Value2, Value2> {
         logger::debug!(event = "evaluate", ?program_id);
         let lambda_id = self.programs[program_id.index()].entry_lambda_id();
         let lambda = self.code_registry.get_lambda(lambda_id).unwrap();
@@ -201,7 +201,7 @@ impl<X> Runtime<X> {
     /// Runs a program.
     ///
     /// Functions will be compiled just before being called for the first time.
-    pub fn run(&mut self, program_id: ProgramId, optimize: bool) -> Result<Value, Value> {
+    pub fn run(&mut self, program_id: ProgramId, optimize: bool) -> Result<Value2, Value2> {
         logger::debug!(event = "run", ?program_id);
         let lambda_id = self.programs[program_id.index()].entry_lambda_id();
         let lambda = if let Some(lambda) = self.code_registry.get_lambda(lambda_id) {
@@ -295,7 +295,7 @@ impl<X> Runtime<X> {
         lambda_id: LambdaId,
         lambda: Lambda<X>,
         module: bool,
-    ) -> Result<Value, Value> {
+    ) -> Result<Value2, Value2> {
         logger::debug!(event = "call_entry_lambda", ?lambda_id, ?lambda, module);
         let args: [_; 0] = [];
         let mut cc = CallContext::new_for_entry(
@@ -308,7 +308,7 @@ impl<X> Runtime<X> {
         );
         let mut retv = Value::Undefined;
         let status = lambda(self, &mut cc, &mut retv);
-        retv.into_result(status)
+        Value2::from(retv).into_result(status)
     }
 
     fn create_string(&mut self, value: &[u16]) -> Handle<String> {
@@ -459,22 +459,26 @@ impl<X> Runtime<X> {
         self.heap.alloc_mut(Object::new())
     }
 
-    fn make_property_key(&mut self, value: &Value) -> Result<PropertyKey, Error> {
+    fn make_property_key(&mut self, value: Value2) -> Result<PropertyKey, Error> {
         match value {
-            Value::None => unreachable!(),
-            Value::Undefined => Ok(Symbol::KEYWORD_UNDEFINED.into()),
-            Value::Null => Ok(Symbol::KEYWORD_NULL.into()),
-            Value::Boolean(false) => Ok(Symbol::KEYWORD_FALSE.into()),
-            Value::Boolean(true) => Ok(Symbol::KEYWORD_TRUE.into()),
-            Value::Number(value) => Ok((*value).into()),
-            Value::String(value) => {
-                Ok(self.symbol_registry.intern_utf16(value.make_utf16()).into())
+            Value2::NONE => unreachable!(),
+            Value2::UNDEFINED => Ok(Symbol::KEYWORD_UNDEFINED.into()),
+            Value2::NULL => Ok(Symbol::KEYWORD_NULL.into()),
+            Value2::FALSE => Ok(Symbol::KEYWORD_FALSE.into()),
+            Value2::TRUE => Ok(Symbol::KEYWORD_TRUE.into()),
+            _ if value.is_string() => Ok(self
+                .symbol_registry
+                .intern_utf16(value.as_string().make_utf16())
+                .into()),
+            _ if value.is_object() => runtime_todo!("TODO: make_property_key"),
+            _ => {
+                debug_assert!(value.is_number());
+                Ok(value.as_f64().into())
             }
-            Value::Object(_) => runtime_todo!("TODO: make_property_key"),
         }
     }
 
-    // 7.3.5 CreateDataProperty ( O, P, V )
+    // #sec-createdataproperty
     fn create_data_property(
         &mut self,
         object: &mut Object,
@@ -484,8 +488,8 @@ impl<X> Runtime<X> {
         object.define_own_property(key.clone(), Property::data_wec(value))
     }
 
-    // 7.3.25 CopyDataProperties ( target, source, excludedItems )
-    fn copy_data_properties(&mut self, target: &mut Object, source: &Value) -> Result<(), Error> {
+    // #sec-copydataproperties
+    fn copy_data_properties(&mut self, target: &mut Object, source: Value2) -> Result<(), Error> {
         let from = source.to_object()?;
         for (key, prop) in from.iter_own_properties() {
             // TODO: excludedItems
