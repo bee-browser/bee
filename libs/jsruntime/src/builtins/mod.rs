@@ -353,12 +353,12 @@ impl<X> Runtime<X> {
 
     pub(crate) fn create_exception(&mut self, err: Error) -> Value {
         let msg = err.message.map(Handle::from_ref);
-        Value::Object(match err.kind {
-            ErrorKind::SyntaxError => self.create_syntax_error(msg),
-            ErrorKind::TypeError => self.create_type_error(msg),
-            ErrorKind::RangeError => self.create_range_error(msg),
-            ErrorKind::InternalError => self.create_internal_error(msg),
-        })
+        match err.kind {
+            ErrorKind::SyntaxError => self.create_syntax_error(msg).into(),
+            ErrorKind::TypeError => self.create_type_error(msg).into(),
+            ErrorKind::RangeError => self.create_range_error(msg).into(),
+            ErrorKind::InternalError => self.create_internal_error(msg).into(),
+        }
     }
 
     fn make_string_filler(&mut self, fill_string: Handle<String>, fill_len: u32) -> Handle<String> {
