@@ -530,7 +530,7 @@ pub(crate) extern "C" fn runtime_instanceof<X>(
 ) -> Status {
     debug_assert!(!matches!(value, Value::None));
     debug_assert!(!matches!(target, Value::None));
-    match runtime.instanceof(value, target) {
+    match runtime.instanceof(value.clone().into(), target.clone().into()) {
         Ok(result) => {
             *retv = Value::Boolean(result);
             Status::Normal
