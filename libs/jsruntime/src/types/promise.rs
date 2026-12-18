@@ -3,7 +3,7 @@ use jsgc::Trace;
 
 use crate::types::Coroutine;
 use crate::types::Object;
-use crate::types::Value;
+use crate::types::Value2 as Value;
 
 #[derive(jsgc_derive::Trace)]
 pub struct Promise {
@@ -25,15 +25,15 @@ impl Promise {
         self.coroutine
     }
 
-    pub fn resolve(&mut self, result: &Value) -> Option<HandleMut<Object>> {
+    pub fn resolve(&mut self, result: Value) -> Option<HandleMut<Object>> {
         debug_assert!(matches!(self.state, PromiseState::Pending));
-        self.state = PromiseState::Resolved(result.clone());
+        self.state = PromiseState::Resolved(result);
         self.awaiting.take()
     }
 
-    pub fn reject(&mut self, error: &Value) -> Option<HandleMut<Object>> {
+    pub fn reject(&mut self, error: Value) -> Option<HandleMut<Object>> {
         debug_assert!(matches!(self.state, PromiseState::Pending));
-        self.state = PromiseState::Rejected(error.clone());
+        self.state = PromiseState::Rejected(error);
         self.awaiting.take()
     }
 
@@ -43,8 +43,8 @@ impl Promise {
                 self.awaiting = Some(awaiting);
                 None
             }
-            PromiseState::Resolved(ref result) => Some(Ok(result.clone())),
-            PromiseState::Rejected(ref error) => Some(Err(error.clone())),
+            PromiseState::Resolved(result) => Some(Ok(result)),
+            PromiseState::Rejected(error) => Some(Err(error)),
         }
     }
 }

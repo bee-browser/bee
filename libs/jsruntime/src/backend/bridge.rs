@@ -19,6 +19,7 @@ use crate::types::PropertyKey;
 use crate::types::Status;
 use crate::types::String;
 use crate::types::Value;
+use crate::types::Value2;
 
 logging::define_logger! {}
 
@@ -603,7 +604,7 @@ pub(crate) extern "C" fn runtime_create_promise<X>(
 pub(crate) extern "C" fn runtime_resume<X>(runtime: &mut Runtime<X>, promise: *mut Object) {
     let promise = HandleMut::from_ptr(promise).unwrap();
     debug_assert!(runtime.is_promise_object(promise));
-    runtime.process_promise(promise, &Value::None, &Value::None);
+    runtime.process_promise(promise, Value2::NONE, Value2::NONE);
 }
 
 pub(crate) extern "C" fn runtime_emit_promise_resolved<X>(
@@ -613,7 +614,7 @@ pub(crate) extern "C" fn runtime_emit_promise_resolved<X>(
 ) {
     let promise = HandleMut::from_ptr(promise).unwrap();
     debug_assert!(runtime.is_promise_object(promise));
-    runtime.emit_promise_resolved(promise, result.clone());
+    runtime.emit_promise_resolved(promise, result.clone().into());
 }
 
 pub(crate) extern "C" fn runtime_create_object<X>(
