@@ -13,7 +13,7 @@ use jsgc::Handle;
 
 use jsruntime::Runtime;
 use jsruntime::String;
-use jsruntime::Value;
+use jsruntime::Value2 as Value;
 
 logging::init!();
 
@@ -31,14 +31,13 @@ impl Validator {
     fn validate(&self) {
         assert_eq!(self.actual_values.len(), self.expected_values.len());
         for (actual, expected) in self.actual_values.iter().zip(self.expected_values.iter()) {
-            match expected {
-                Value::Object(_) => assert!(matches!(actual, Value::Object(_))),
-                _ => {
-                    // Some cases including `f64::NAN` fail in `assert_eq!()`.
-                    let actual = format!("{actual}");
-                    let expected = format!("{expected}");
-                    assert_eq!(actual, expected);
-                }
+            if expected.is_object() {
+                assert!(actual.is_object());
+            } else {
+                // Some cases including `f64::NAN` fail in `assert_eq!()`.
+                let actual = format!("{actual}");
+                let expected = format!("{expected}");
+                assert_eq!(actual, expected);
             }
         }
     }
@@ -56,7 +55,7 @@ fn evaluate(
         // TODO
     }
     runtime.register_host_function("print", |runtime, args| {
-        runtime.extension_mut().actual_values.push(args[0].clone());
+        runtime.extension_mut().actual_values.push(args[0].clone().into());
     });
     let program_id = if module {
         runtime.parse_module(src).unwrap()
