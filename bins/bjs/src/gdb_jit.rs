@@ -1,7 +1,7 @@
 //! GDB JIT Interface control module.
 //!
 //! Official GDB Documentation:
-//! https://sourceware.org/gdb/onlinedocs/gdb/JIT-Interface.html
+//! <https://sourceware.org/gdb/onlinedocs/gdb/JIT-Interface.html>
 
 use jsruntime::LambdaId;
 
