@@ -401,9 +401,9 @@ checksum = "773648b94d0e5d620f64f280777445740e61fe701025087ec8b57f45c791888b"
 
 [[package]]
 name = "cranelift"
-version = "0.138.1"
+version = "0.138.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9184543b484e9544a7cd71bc514c7969c1dfbb13d605e334519ca1e1a813f5e5"
+checksum = "7f96e064ca0ad0eaff50a074b9e5b5872281cfbec65f5a52afc43e0f7fabf5e3"
 dependencies = [
  "cranelift-codegen",
  "cranelift-frontend",
@@ -513,9 +513,9 @@ dependencies = [
 
 [[package]]
 name = "cranelift-frontend"
-version = "0.138.1"
+version = "0.138.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2b5c35b9f2ca742b49837ff9eaaccbd0889ce98bdfdc94655e09308040bd2378"
+checksum = "fb523c497dee35c50df5bcab58d78d028663c5d2122b75d57c06295c1452c293"
 dependencies = [
  "cranelift-codegen",
  "hashbrown 0.17.2",
@@ -577,9 +577,9 @@ dependencies = [
 
 [[package]]
 name = "cranelift-reader"
-version = "0.138.1"
+version = "0.138.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3ca494da5e8b430f5c4f80e56ed9fe504f2b4e8683afbb59c0b61a49f442b869"
+checksum = "8c3df7ccfc6fc4e6f9d76586646300e0f6ad88e0744d457c94b0091641232e62"
 dependencies = [
  "anyhow",
  "cranelift-codegen",
