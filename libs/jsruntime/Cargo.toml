@@ -12,10 +12,10 @@ version.workspace = true
 [dependencies]
 base = { path = "../base" }
 bitflags = "2.13.2"
-cranelift = "0.138.0"
-cranelift-module = "0.138.0"
-cranelift-jit = "0.138.0"
-cranelift-native = "0.138.0"
+cranelift = "0.139.0"
+cranelift-module = "0.139.0"
+cranelift-jit = "0.139.0"
+cranelift-native = "0.139.0"
 indexmap = "2.14.2"
 itertools = "0.16.0"
 jsgc = { path = "../jsgc" }
