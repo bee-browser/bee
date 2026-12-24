@@ -41,17 +41,17 @@ functions:
   - name: to_boolean
     args:
       - name: value
-        type: '&Value'
+        type: 'Value2'
     ret: bool
   - name: to_numeric
     args:
       - name: value
-        type: '&Value'
+        type: 'Value2'
     ret: f64
   - name: to_string
     args:
       - name: value
-        type: '&Value'
+        type: 'Value2'
     ret: Handle<String>
   - name: number_to_string
     args:
@@ -61,7 +61,7 @@ functions:
   - name: to_object
     args:
       - name: value
-        type: '&Value'
+        type: 'Value2'
       - name: retv
         type: '&mut Value'
     ret: Status
@@ -85,29 +85,29 @@ functions:
   - name: is_loosely_equal
     args:
       - name: a
-        type: '&Value'
+        type: 'Value2'
       - name: b
-        type: '&Value'
+        type: 'Value2'
     ret: bool
   - name: is_strictly_equal
     args:
       - name: a
-        type: '&Value'
+        type: 'Value2'
       - name: b
-        type: '&Value'
+        type: 'Value2'
     ret: bool
   # TODO(perf): inlining instead of calling the runtime function
   - name: get_typeof
     args:
       - name: value
-        type: '&Value'
+        type: 'Value2'
     ret: Handle<String>
   - name: instanceof
     args:
       - name: value
-        type: '&Value'
+        type: 'Value2'
       - name: target
-        type: '&Value'
+        type: 'Value2'
       - name: retv
         type: '&mut Value'
     ret: Status
@@ -157,7 +157,7 @@ functions:
       - name: promise
         type: '&mut Object'
       - name: result
-        type: '&Value'
+        type: 'Value2'
   - name: create_object
     args:
       - name: prototype
@@ -203,7 +203,7 @@ functions:
       - name: object
         type: '&mut Object'
       - name: key
-        type: '&Value'
+        type: 'Value2'
       - name: strict
         type: bool
       - name: retv
@@ -217,7 +217,7 @@ functions:
       - name: key
         type: u32
       - name: value
-        type: '&Value'
+        type: 'Value2'
       - name: retv
         type: '&mut Value'
       # TODO(perf): add arguments for inline caching
@@ -229,7 +229,7 @@ functions:
       - name: key
         type: f64
       - name: value
-        type: '&Value'
+        type: 'Value2'
       - name: retv
         type: '&mut Value'
       # TODO(perf): add arguments for inline caching
@@ -239,9 +239,9 @@ functions:
       - name: object
         type: '&mut Object'
       - name: key
-        type: '&Value'
+        type: 'Value2'
       - name: value
-        type: '&Value'
+        type: 'Value2'
       - name: retv
         type: '&mut Value'
       # TODO(perf): add arguments for inline caching
@@ -261,7 +261,7 @@ functions:
       - name: key
         type: u32
       - name: value
-        type: '&Value'
+        type: 'Value2'
       - name: retv
         type: '&mut Value'
     ret: Status
@@ -272,7 +272,7 @@ functions:
       - name: key
         type: f64
       - name: value
-        type: '&Value'
+        type: 'Value2'
       - name: retv
         type: '&mut Value'
     ret: Status
@@ -281,9 +281,9 @@ functions:
       - name: object
         type: '&mut Object'
       - name: key
-        type: '&Value'
+        type: 'Value2'
       - name: value
-        type: '&Value'
+        type: 'Value2'
       - name: retv
         type: '&mut Value'
     ret: Status
@@ -293,7 +293,7 @@ functions:
       - name: target
         type: '&mut Object'
       - name: source
-        type: '&Value'
+        type: 'Value2'
       - name: retv
         type: '&mut Value'
     ret: Status
@@ -302,7 +302,7 @@ functions:
       - name: target
         type: '&mut Object'
       - name: value
-        type: '&Value'
+        type: 'Value2'
       - name: retv
         type: '&mut Value'
     ret: Status
@@ -382,7 +382,7 @@ functions:
   - name: print_value
     args:
       - name: value
-        type: '&Value'
+        type: 'Value2'
       - name: msg
         type: '&std::ffi::CStr'
   - name: print_capture
@@ -398,3 +398,9 @@ functions:
   # for debugger
   - name: launch_debugger
     args: []
+  # TODO: remove
+  - name: value_to_value2
+    args:
+      - name: value
+        type: '&Value'
+    ret: Value2

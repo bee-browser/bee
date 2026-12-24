@@ -243,7 +243,7 @@ impl Value2 {
         }
     }
 
-    // 7.1.2 ToBoolean ( argument )
+    // #sec-toboolean
     #[inline]
     pub fn to_boolean(self) -> bool {
         match self {

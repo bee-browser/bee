@@ -266,7 +266,7 @@ impl<X> Runtime<X> {
     }
 
     // #sec-tonumeric
-    fn value_to_numeric(&mut self, value: Value2) -> Result<f64, Error> {
+    pub(crate) fn value_to_numeric(&mut self, value: Value2) -> Result<f64, Error> {
         logger::debug!(event = "runtime.value_to_numeric", ?value);
         // TODO(feat): ToPrimitive(value, NUMBER)
         // TODO(feat): BigInt
@@ -348,6 +348,29 @@ impl<X> Runtime<X> {
             Ok(object.string())
         } else {
             Ok(const_string_handle!("[object Object]"))
+        }
+    }
+
+    // #sec-toobject
+    pub(crate) fn value_to_object(&mut self, value: Value2) -> Result<HandleMut<Object>, Error> {
+        logger::debug!(event = "value_to_object", ?value);
+        match value {
+            Value2::NONE => unreachable!("Value::NONE"),
+            Value2::UNDEFINED | Value2::NULL => type_error!(),
+            Value2::FALSE => Ok(self.create_boolean_object(false)),
+            Value2::TRUE => Ok(self.create_boolean_object(true)),
+            _ if value.is_string() => {
+                // TODO(refactor): rewrite using `new String(value)`
+                match self.create_string_object(None, &[value.into()], true)? {
+                    Value::Object(object) => Ok(object),
+                    _ => unreachable!(),
+                }
+            }
+            _ if value.is_object() => Ok(value.as_object()),
+            _ => {
+                debug_assert!(value.is_number());
+                Ok(self.create_number_object(value.as_f64()))
+            }
         }
     }
 

@@ -4413,6 +4413,9 @@ struct ObjectIr(ir::Value);
 struct AnyIr(ir::Value);
 
 #[derive(Clone, Copy, Debug)]
+struct Value2Ir(ir::Value);
+
+#[derive(Clone, Copy, Debug)]
 struct LambdaIr(ir::Value);
 
 #[derive(Clone, Copy, Debug)]

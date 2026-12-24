@@ -2,7 +2,6 @@ use jsgc::Handle;
 use jsgc::HandleMut;
 use jsparser::Symbol;
 
-use crate::Error;
 use crate::Runtime;
 use crate::lambda::LambdaKind;
 use crate::semantics::Function;
@@ -233,7 +232,7 @@ extern "C" fn call_stub_this_binding_quirk<X>(
     cc.set_this(Value::Object(match cc.this() {
         Value::None => unreachable!(),
         Value::Undefined | Value::Null => runtime.builtins.global_object,
-        this => runtime.value_to_object(this).unwrap(),
+        this => runtime.value_to_object(this.clone().into()).unwrap(),
     }));
 
     let lambda = Lambda::from(cc.closure().lambda);
@@ -307,7 +306,7 @@ extern "C" fn construct_stub_this_binding_quirk<X>(
     cc.set_this(Value::Object(match cc.this() {
         Value::None => unreachable!(),
         Value::Undefined | Value::Null => runtime.builtins.global_object,
-        this => runtime.value_to_object(this).unwrap(),
+        this => runtime.value_to_object(this.clone().into()).unwrap(),
     }));
 
     let lambda = Lambda::from(cc.closure().lambda);
@@ -316,35 +315,26 @@ extern "C" fn construct_stub_this_binding_quirk<X>(
     lambda(runtime, cc, retv)
 }
 
-// 7.1.2 ToBoolean ( argument )
-pub(crate) extern "C" fn runtime_to_boolean<X>(_runtime: &mut Runtime<X>, value: &Value) -> bool {
+// #sec-toboolean
+pub(crate) extern "C" fn runtime_to_boolean<X>(_runtime: &mut Runtime<X>, value: Value2) -> bool {
     logger::debug!(event = "runtime_to_boolean", ?value);
     value.to_boolean()
 }
 
-// 7.1.3 ToNumeric ( value )
-// 7.1.4 ToNumber ( argument )
-pub(crate) extern "C" fn runtime_to_numeric<X>(_runtime: &mut Runtime<X>, value: &Value) -> f64 {
+// #sec-tonumeric
+pub(crate) extern "C" fn runtime_to_numeric<X>(runtime: &mut Runtime<X>, value: Value2) -> f64 {
     logger::debug!(event = "runtime_to_numeric", ?value);
-    match value {
-        Value::None => unreachable!("Value::None"),
-        Value::Undefined => f64::NAN,
-        Value::Null => 0.0,
-        Value::Boolean(true) => 1.0,
-        Value::Boolean(false) => 0.0,
-        Value::Number(value) => *value,
-        Value::String(_value) => f64::NAN, // TODO(feat): 7.1.4.1.1 StringToNumber ( str )
-        Value::Object(_) => f64::NAN,      // TODO(feat): 7.1.1 ToPrimitive()
-    }
+    // TODO: exception
+    runtime.value_to_numeric(value).unwrap_or(f64::NAN)
 }
 
-// 7.1.17 ToString ( argument )
+// #sec-tostring
 pub(crate) extern "C" fn runtime_to_string<X>(
     runtime: &mut Runtime<X>,
-    value: &Value,
+    value: Value2,
 ) -> Handle<String> {
     logger::debug!(event = "runtime_to_string", ?value);
-    runtime.value_to_string(value.clone().into()).unwrap()
+    runtime.value_to_string(value).unwrap()
 }
 
 // 6.1.6.1.20 Number::toString ( x, radix )
@@ -363,10 +353,10 @@ impl<X> Runtime<X> {
     }
 }
 
-// 7.1.18 ToObject ( argument )
+// #sec-toobject
 pub(crate) extern "C" fn runtime_to_object<X>(
     runtime: &mut Runtime<X>,
-    value: &Value,
+    value: Value2,
     retv: &mut Value,
 ) -> Status {
     logger::debug!(event = "runtime_to_object", ?value);
@@ -378,27 +368,6 @@ pub(crate) extern "C" fn runtime_to_object<X>(
         Err(err) => {
             *retv = runtime.create_exception(err);
             Status::Exception
-        }
-    }
-}
-
-impl<X> Runtime<X> {
-    // 7.1.18 ToObject ( argument )
-    pub(crate) fn value_to_object(&mut self, value: &Value) -> Result<HandleMut<Object>, Error> {
-        logger::debug!(event = "value_to_object", ?value);
-        match value {
-            Value::None => unreachable!("Value::None"),
-            Value::Undefined | Value::Null => type_error!(),
-            Value::Boolean(value) => Ok(self.create_boolean_object(*value)),
-            Value::Number(value) => Ok(self.create_number_object(*value)),
-            Value::String(value) => {
-                // TODO(refactor): rewrite using `new String(value)`
-                match self.create_string_object(None, &[Value::String(*value)], true)? {
-                    Value::Object(object) => Ok(object),
-                    _ => unreachable!(),
-                }
-            }
-            Value::Object(object) => Ok(*object),
         }
     }
 }
@@ -464,14 +433,15 @@ pub(crate) extern "C" fn runtime_is_same_string<X>(
 // 7.2.13 IsLooselyEqual ( x, y )
 pub(crate) extern "C" fn runtime_is_loosely_equal<X>(
     runtime: &mut Runtime<X>,
-    x: &Value,
-    y: &Value,
+    x: Value2,
+    y: Value2,
 ) -> bool {
-    debug_assert!(!matches!(x, Value::None));
-    debug_assert!(!matches!(y, Value::None));
+    debug_assert!(x.is_valid());
+    debug_assert!(y.is_valid());
 
-    let x_kind = std::mem::discriminant(x);
-    let y_kind = std::mem::discriminant(y);
+    // TODO: refactoring
+    let x_kind = std::mem::discriminant(&Value::from(x));
+    let y_kind = std::mem::discriminant(&Value::from(y));
 
     // 1. If Type(x) is Type(y)
     if x_kind == y_kind {
@@ -481,9 +451,9 @@ pub(crate) extern "C" fn runtime_is_loosely_equal<X>(
 
     match (x, y) {
         // 2. If x is null and y is undefined, return true.
-        (Value::Null, Value::Undefined) => true,
+        (Value2::NULL, Value2::UNDEFINED) => true,
         // 3. If x is undefined and y is null, return true.
-        (Value::Undefined, Value::Null) => true,
+        (Value2::UNDEFINED, Value2::NULL) => true,
         // TODO: 4. NOTE: This step is replaced in section B.3.6.2.
         // TODO: 5. If x is a Number and y is a String, return ! IsLooselyEqual(x, ! ToNumber(y)).
         // TODO: 6. If x is a String and y is a Number, return ! IsLooselyEqual(! ToNumber(x), y).
@@ -493,8 +463,8 @@ pub(crate) extern "C" fn runtime_is_loosely_equal<X>(
         // TODO: 10. If y is a Boolean, return ! IsLooselyEqual(x, ! ToNumber(y)).
         // ...
         _ => {
-            let xnum = runtime_to_numeric(runtime, x);
-            let ynum = runtime_to_numeric(runtime, y);
+            let xnum = runtime.value_to_numeric(x).unwrap_or(f64::NAN);
+            let ynum = runtime.value_to_numeric(y).unwrap_or(f64::NAN);
             if xnum.is_nan() || ynum.is_nan() {
                 return false;
             }
@@ -506,31 +476,32 @@ pub(crate) extern "C" fn runtime_is_loosely_equal<X>(
 // 7.2.14 IsStrictlyEqual ( x, y )
 pub(crate) extern "C" fn runtime_is_strictly_equal<X>(
     _runtime: &mut Runtime<X>,
-    x: &Value,
-    y: &Value,
+    x: Value2,
+    y: Value2,
 ) -> bool {
-    debug_assert!(!matches!(x, Value::None));
-    debug_assert!(!matches!(y, Value::None));
-    x == y
+    debug_assert!(x.is_valid());
+    debug_assert!(y.is_valid());
+    // TODO: refactoring
+    Value::from(x) == Value::from(y)
 }
 
 pub(crate) extern "C" fn runtime_get_typeof<X>(
     _runtime: &mut Runtime<X>,
-    value: &Value,
+    value: Value2,
 ) -> Handle<String> {
-    debug_assert!(!matches!(value, Value::None));
+    debug_assert!(value.is_valid());
     value.get_typeof()
 }
 
 pub(crate) extern "C" fn runtime_instanceof<X>(
     runtime: &mut Runtime<X>,
-    value: &Value,
-    target: &Value,
+    value: Value2,
+    target: Value2,
     retv: &mut Value,
 ) -> Status {
-    debug_assert!(!matches!(value, Value::None));
-    debug_assert!(!matches!(target, Value::None));
-    match runtime.instanceof(value.clone().into(), target.clone().into()) {
+    debug_assert!(value.is_valid());
+    debug_assert!(target.is_valid());
+    match runtime.instanceof(value, target) {
         Ok(result) => {
             *retv = Value::Boolean(result);
             Status::Normal
@@ -610,11 +581,11 @@ pub(crate) extern "C" fn runtime_resume<X>(runtime: &mut Runtime<X>, promise: *m
 pub(crate) extern "C" fn runtime_emit_promise_resolved<X>(
     runtime: &mut Runtime<X>,
     promise: *mut Object,
-    result: &Value,
+    result: Value2,
 ) {
     let promise = HandleMut::from_ptr(promise).unwrap();
     debug_assert!(runtime.is_promise_object(promise));
-    runtime.emit_promise_resolved(promise, result.clone().into());
+    runtime.emit_promise_resolved(promise, result);
 }
 
 pub(crate) extern "C" fn runtime_create_object<X>(
@@ -705,12 +676,12 @@ pub(crate) extern "C" fn runtime_get_value_by_number<X>(
 pub(crate) extern "C" fn runtime_get_value_by_value<X>(
     runtime: &mut Runtime<X>,
     object: *mut Object,
-    key: &Value,
+    key: Value2,
     strict: bool,
     retv: &mut Value,
 ) -> Status {
     let object = into_object!(object);
-    let key = match runtime.make_property_key(key.clone().into()) {
+    let key = match runtime.make_property_key(key) {
         Ok(key) => key,
         Err(err) => {
             *retv = runtime.create_exception(err);
@@ -738,13 +709,13 @@ pub(crate) extern "C" fn runtime_set_value_by_symbol<X>(
     _runtime: &mut Runtime<X>,
     object: *mut Object,
     key: u32,
-    value: &Value,
+    value: Value2,
     _retv: &mut Value,
 ) -> Status {
     let object = into_object!(object);
     debug_assert_ne!(key, 0);
     let key = PropertyKey::from(key);
-    object.set_value(&key, value.clone().into());
+    object.set_value(&key, value);
     Status::Normal
 }
 
@@ -752,32 +723,32 @@ pub(crate) extern "C" fn runtime_set_value_by_number<X>(
     _runtime: &mut Runtime<X>,
     object: *mut Object,
     key: f64,
-    value: &Value,
+    value: Value2,
     _retv: &mut Value,
 ) -> Status {
     let object = into_object!(object);
     debug_assert!(f64::is_finite(key));
     let key = PropertyKey::from(key);
-    object.set_value(&key, value.clone().into());
+    object.set_value(&key, value);
     Status::Normal
 }
 
 pub(crate) extern "C" fn runtime_set_value_by_value<X>(
     runtime: &mut Runtime<X>,
     object: *mut Object,
-    key: &Value,
-    value: &Value,
+    key: Value2,
+    value: Value2,
     retv: &mut Value,
 ) -> Status {
     let object = into_object!(object);
-    let key = match runtime.make_property_key(key.clone().into()) {
+    let key = match runtime.make_property_key(key) {
         Ok(key) => key,
         Err(err) => {
             *retv = runtime.create_exception(err);
             return Status::Exception;
         }
     };
-    object.set_value(&key, value.clone().into());
+    object.set_value(&key, value);
     Status::Normal
 }
 
@@ -794,7 +765,7 @@ pub(crate) extern "C" fn runtime_create_data_property_by_symbol<X>(
     runtime: &mut Runtime<X>,
     object: *mut Object,
     key: u32,
-    value: &Value,
+    value: Value2,
     retv: &mut Value,
 ) -> Status {
     logger::debug!(
@@ -810,7 +781,7 @@ pub(crate) extern "C" fn runtime_create_data_property_by_symbol<X>(
     debug_assert_ne!(key, 0);
     let key = PropertyKey::from(key);
 
-    match runtime.create_data_property(object, &key, value.clone().into()) {
+    match runtime.create_data_property(object, &key, value) {
         Ok(success) => {
             *retv = success.into();
             Status::Normal
@@ -827,7 +798,7 @@ pub(crate) extern "C" fn runtime_create_data_property_by_number<X>(
     runtime: &mut Runtime<X>,
     object: *mut Object,
     key: f64,
-    value: &Value,
+    value: Value2,
     retv: &mut Value,
 ) -> Status {
     // TODO(refactor): generate ffi-conversion code by script
@@ -837,7 +808,7 @@ pub(crate) extern "C" fn runtime_create_data_property_by_number<X>(
     debug_assert!(f64::is_finite(key));
     let key = PropertyKey::from(key);
 
-    match runtime.create_data_property(object, &key, value.clone().into()) {
+    match runtime.create_data_property(object, &key, value) {
         Ok(success) => {
             *retv = success.into();
             Status::Normal
@@ -853,14 +824,14 @@ pub(crate) extern "C" fn runtime_create_data_property_by_number<X>(
 pub(crate) extern "C" fn runtime_create_data_property_by_value<X>(
     runtime: &mut Runtime<X>,
     object: *mut Object,
-    key: &Value,
-    value: &Value,
+    key: Value2,
+    value: Value2,
     retv: &mut Value,
 ) -> Status {
     // TODO(refactor): generate ffi-conversion code by script
 
     let object = into_object!(object);
-    let key = match runtime.make_property_key(key.clone().into()) {
+    let key = match runtime.make_property_key(key) {
         Ok(key) => key,
         Err(err) => {
             *retv = runtime.create_exception(err);
@@ -868,7 +839,7 @@ pub(crate) extern "C" fn runtime_create_data_property_by_value<X>(
         }
     };
 
-    match runtime.create_data_property(object, &key, value.clone().into()) {
+    match runtime.create_data_property(object, &key, value) {
         Ok(success) => {
             *retv = success.into();
             Status::Normal
@@ -884,13 +855,13 @@ pub(crate) extern "C" fn runtime_create_data_property_by_value<X>(
 pub(crate) extern "C" fn runtime_copy_data_properties<X>(
     runtime: &mut Runtime<X>,
     target: *mut Object,
-    source: &Value,
+    source: Value2,
     retv: &mut Value,
 ) -> Status {
     // TODO(refactor): generate ffi-conversion code by script
     let target = into_object!(target);
 
-    match runtime.copy_data_properties(target, source.clone().into()) {
+    match runtime.copy_data_properties(target, source) {
         Ok(()) => {
             *retv = Value::None;
             Status::Normal
@@ -905,14 +876,14 @@ pub(crate) extern "C" fn runtime_copy_data_properties<X>(
 pub(crate) extern "C" fn runtime_push_value<X>(
     runtime: &mut Runtime<X>,
     target: *mut Object,
-    value: &Value,
+    value: Value2,
     retv: &mut Value,
 ) -> Status {
     // TODO(refactor): generate ffi-conversion code by script
 
     let target = into_object!(target);
 
-    match runtime.push_value(target, value.clone().into()) {
+    match runtime.push_value(target, value) {
         Ok(()) => {
             *retv = Value::None;
             Status::Normal
@@ -1063,7 +1034,7 @@ pub(crate) extern "C" fn runtime_print_object<X>(
 
 pub(crate) extern "C" fn runtime_print_value<X>(
     _runtime: &mut Runtime<X>,
-    value: &Value,
+    value: Value2,
     msg: *const std::os::raw::c_char,
 ) {
     // SAFETY: `msg` is always non-null.
@@ -1113,4 +1084,13 @@ pub(crate) extern "C" fn runtime_launch_debugger<X>(runtime: &mut Runtime<X>) {
     if let Some(monitor) = runtime.monitor.as_mut() {
         monitor.on_launch_debugger();
     }
+}
+
+// TODO: remove
+pub(crate) extern "C" fn runtime_value_to_value2<X>(
+    _runtime: &mut Runtime<X>,
+    value: &Value,
+) -> Value2 {
+    logger::debug!("runtime_value_to_value2");
+    value.clone().into()
 }

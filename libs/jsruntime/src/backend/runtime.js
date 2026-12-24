@@ -84,6 +84,8 @@ function makeCraneliftIRType(type) {
     case '*const Value':
     case '*const ClassElement':
       return 'addr_type';
+    case 'Value2':
+      return 'ir::types::I64';
     case undefined:
       return '';
     default:
