@@ -40,34 +40,27 @@ pub fn constructor<X>(runtime: &mut Runtime<X>, cc: &mut CallContext) -> Result<
     object.set_promise(promise);
 
     let (resolve, reject) = runtime.create_resolving_functions(object);
-    let mut retv = Value::None;
-    if let Status::Exception = runtime.call(
+    let result = runtime.call(
         cc,
         executor,
         &Value::Undefined,
         &[Value::Object(resolve), Value::Object(reject)],
-        &mut retv,
-    ) {
-        runtime.emit_promise_rejected(object, retv.into());
+    );
+    if let Err(value) = result {
+        runtime.emit_promise_rejected(object, value);
     }
 
     Ok(Value::Object(object))
 }
 
-extern "C" fn promise_coroutine<X>(
-    _runtime: &mut Runtime<X>,
-    cc: &mut CallContext,
-    retv: &mut Value,
-) -> Status {
+extern "C" fn promise_coroutine<X>(_runtime: &mut Runtime<X>, cc: &mut CallContext) -> Status {
     let value = cc.args().get(1).unwrap();
     if value.is_valid() {
-        *retv = value.clone();
-        Status::Normal
+        cc.returns(value.clone())
     } else {
         let error = cc.args().get(2).unwrap();
         debug_assert!(error.is_valid());
-        *retv = error.clone();
-        Status::Exception
+        cc.throws(error.clone())
     }
 }
 
@@ -96,21 +89,11 @@ impl<X> Runtime<X> {
 }
 
 // 27.2.1.3.2 Promise Resolve Functions
-extern "C" fn promise_resolve<X>(
-    runtime: &mut Runtime<X>,
-    cc: &mut CallContext,
-    retv: &mut Value,
-) -> Status {
+extern "C" fn promise_resolve<X>(runtime: &mut Runtime<X>, cc: &mut CallContext) -> Status {
     logger::debug!(event = "promise_resolve");
     match promise_resolve_sync(runtime, cc) {
-        Ok(value) => {
-            *retv = value;
-            Status::Normal
-        }
-        Err(err) => {
-            *retv = runtime.create_exception(err);
-            Status::Exception
-        }
+        Ok(value) => cc.returns(value),
+        Err(err) => cc.throws(runtime.create_exception(err)),
     }
 }
 
@@ -138,11 +121,7 @@ fn promise_resolve_sync<X>(runtime: &mut Runtime<X>, cc: &mut CallContext) -> Re
 }
 
 // 27.2.1.3.1 Promise Reject Functions
-extern "C" fn promise_reject<X>(
-    runtime: &mut Runtime<X>,
-    cc: &mut CallContext,
-    retv: &mut Value,
-) -> Status {
+extern "C" fn promise_reject<X>(runtime: &mut Runtime<X>, cc: &mut CallContext) -> Status {
     logger::debug!(event = "promise_reject");
 
     let func = match cc.func() {
@@ -158,6 +137,5 @@ extern "C" fn promise_reject<X>(
 
     let error = cc.arg(0).clone().into();
     runtime.emit_promise_rejected(promise, error);
-    *retv = Value::Undefined;
-    Status::Normal
+    cc.returns(Value::Undefined)
 }

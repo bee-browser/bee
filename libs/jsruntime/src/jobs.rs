@@ -12,8 +12,7 @@ use crate::types::Lambda;
 use crate::types::Object;
 use crate::types::Promise;
 use crate::types::Status;
-use crate::types::Value;
-use crate::types::Value2;
+use crate::types::Value2 as Value;
 
 impl<X> Runtime<X> {
     /// Perform all jobs.
@@ -27,17 +26,17 @@ impl<X> Runtime<X> {
         logger::debug!(event = "handle_message", ?msg);
         match msg {
             Message::PromiseResolved { object, result } => {
-                self.process_promise(object, result, Value2::NONE)
+                self.process_promise(object, result, Value::NONE)
             }
             Message::PromiseRejected { object, error } => {
-                self.process_promise(object, Value2::NONE, error)
+                self.process_promise(object, Value::NONE, error)
             }
         }
     }
 
     // promise
 
-    pub fn process_promise(&mut self, object: HandleMut<Object>, result: Value2, error: Value2) {
+    pub fn process_promise(&mut self, object: HandleMut<Object>, result: Value, error: Value) {
         logger::debug!(event = "process_promise", ?object, ?result, ?error);
         debug_assert!(self.is_promise_object(object));
         let promise = object.promise();
@@ -53,13 +52,13 @@ impl<X> Runtime<X> {
         &mut self,
         coroutine: HandleMut<Coroutine>,
         object: HandleMut<Object>,
-        result: Value2,
-        error: Value2,
-    ) -> (Status, Value2) {
+        result: Value,
+        error: Value,
+    ) -> (Status, Value) {
         logger::debug!(event = "resume", ?coroutine, ?object, ?result, ?error);
         let lambda_id = coroutine.closure.lambda_id;
         let this = if lambda_id == LambdaId::HOST {
-            Value2::UNDEFINED
+            Value::UNDEFINED
         } else {
             let func = self.get_function_by_lambda_id(lambda_id);
             // `this` in the ramp function may has been captured if it is used in the async
@@ -77,18 +76,17 @@ impl<X> Runtime<X> {
                     .clone()
                     .into()
             } else {
-                Value2::UNDEFINED
+                Value::UNDEFINED
             }
         };
         let args = [object.into(), result.into(), error.into()];
         let mut cc = CallContext::new_for_promise(coroutine, this.into(), &args);
-        let mut retv = Value::None;
         let lambda = Lambda::from(coroutine.closure.lambda);
-        let status = lambda(self, &mut cc, &mut retv);
-        (status, retv.into())
+        let status = lambda(self, &mut cc);
+        (status, cc.retv().clone().into())
     }
 
-    pub fn emit_promise_resolved(&mut self, object: HandleMut<Object>, result: Value2) {
+    pub fn emit_promise_resolved(&mut self, object: HandleMut<Object>, result: Value) {
         debug_assert!(self.is_promise_object(object));
         if result.is_object() && self.is_promise_object(result.as_object()) {
             self.job_runner.await_promise(result.as_object(), object);
@@ -97,7 +95,7 @@ impl<X> Runtime<X> {
         }
     }
 
-    pub fn emit_promise_rejected(&mut self, promise: HandleMut<Object>, error: Value2) {
+    pub fn emit_promise_rejected(&mut self, promise: HandleMut<Object>, error: Value) {
         debug_assert!(self.is_promise_object(promise));
         self.job_runner.emit_promise_rejected(promise, error);
     }
@@ -120,13 +118,13 @@ impl JobRunner {
         }
     }
 
-    fn emit_promise_resolved(&mut self, object: HandleMut<Object>, result: Value2) {
+    fn emit_promise_resolved(&mut self, object: HandleMut<Object>, result: Value) {
         logger::debug!(event = "emit_promise_resolved", ?object, ?result);
         self.messages
             .push_back(Message::PromiseResolved { object, result });
     }
 
-    fn emit_promise_rejected(&mut self, object: HandleMut<Object>, error: Value2) {
+    fn emit_promise_rejected(&mut self, object: HandleMut<Object>, error: Value) {
         logger::debug!(event = "emit_promise_rejected", ?object, ?error);
         self.messages
             .push_back(Message::PromiseRejected { object, error });
@@ -136,14 +134,14 @@ impl JobRunner {
         self.messages.pop_front()
     }
 
-    fn resolve_promise(&mut self, mut promise: HandleMut<Promise>, result: Value2) {
+    fn resolve_promise(&mut self, mut promise: HandleMut<Promise>, result: Value) {
         logger::debug!(event = "resolve_promise", ?promise, ?result);
         if let Some(awaiting) = promise.resolve(result) {
             self.emit_promise_resolved(awaiting, result);
         }
     }
 
-    fn reject_promise(&mut self, mut promise: HandleMut<Promise>, error: Value2) {
+    fn reject_promise(&mut self, mut promise: HandleMut<Promise>, error: Value) {
         logger::debug!(event = "reject_promise", ?promise, ?error);
         if let Some(awaiting) = promise.reject(error) {
             self.emit_promise_rejected(awaiting, error);
@@ -172,11 +170,11 @@ impl JobRunner {
 enum Message {
     PromiseResolved {
         object: HandleMut<Object>,
-        result: Value2,
+        result: Value,
     },
     PromiseRejected {
         object: HandleMut<Object>,
-        error: Value2,
+        error: Value,
     },
 }
 
@@ -190,9 +188,8 @@ mod tests {
     fn test_collect_gc_roots() {
         let mut runtime = BasicRuntime::new();
 
-        extern "C" fn dummy(_: &mut BasicRuntime, _: &mut CallContext, retv: &mut Value) -> Status {
-            *retv = Value::Undefined;
-            Status::Normal
+        extern "C" fn dummy(_: &mut BasicRuntime, cc: &mut CallContext) -> Status {
+            cc.returns(Value::NONE.into())
         }
 
         macro_rules! resolved {
@@ -221,11 +218,11 @@ mod tests {
 
         let object = runtime.create_object();
 
-        resolved!(Value2::UNDEFINED);
+        resolved!(Value::UNDEFINED);
         resolved!(const_string_handle!("resolved"));
         resolved!(object);
 
-        rejected!(Value2::UNDEFINED);
+        rejected!(Value::UNDEFINED);
         rejected!(const_string_handle!("rejected"));
         rejected!(object);
 

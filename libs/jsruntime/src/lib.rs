@@ -280,13 +280,18 @@ impl<X> Runtime<X> {
         callable: HandleMut<Object>,
         this: &Value,
         args: &[Value],
-        retv: &mut Value,
-    ) -> Status {
+    ) -> Result<Value2, Value2> {
         logger::debug!(event = "call", ?callable, ?this, ?args);
         let closure = callable.closure();
         let mut callee = caller.new_child(callable, closure, this, args);
-        let lambda = Lambda::from(closure.call_stub);
-        lambda(self, &mut callee, retv)
+        let status = self.call_in(&mut callee);
+        Value2::from(callee.retv().clone()).into_result(status)
+    }
+
+    fn call_in(&mut self, cc: &mut CallContext) -> Status {
+        logger::debug!(event = "call_in");
+        let lambda = Lambda::from(cc.closure().call_stub);
+        lambda(self, cc)
     }
 
     /// Calls an entry lambda function.
@@ -306,9 +311,8 @@ impl<X> Runtime<X> {
                 Value::Object(self.builtins.global_object)
             },
         );
-        let mut retv = Value::Undefined;
-        let status = lambda(self, &mut cc, &mut retv);
-        Value2::from(retv).into_result(status)
+        let status = lambda(self, &mut cc);
+        Value2::from(cc.retv().clone()).into_result(status)
     }
 
     fn create_string(&mut self, value: &[u16]) -> Handle<String> {
@@ -526,8 +530,7 @@ impl<X> Runtime<X> {
         parent: Option<&Value>,
         elements: &[ClassElement],
         cc: &mut CallContext,
-        retv: &mut Value,
-    ) -> Status {
+    ) -> Result<Value2, Value2> {
         logger::debug!(
             event = "build_class",
             ?name,
@@ -562,11 +565,11 @@ impl<X> Runtime<X> {
                 let proto_parent = match parent.get_value(&Symbol::PROTOTYPE.into()) {
                     Some(Value2::NULL) => None,
                     Some(value) if value.is_object() => Some(value.as_object()),
-                    _ => return type_error!(self, retv),
+                    _ => return Err(type_error!(self).into()),
                 };
                 (proto_parent, *parent)
             }
-            _ => return type_error!(self, retv),
+            _ => return Err(type_error!(self).into()),
         };
 
         match proto_parent {
@@ -624,11 +627,8 @@ impl<X> Runtime<X> {
                 ClassElementKind::StaticField => {
                     let value = if let Some(initializer) = element.value {
                         debug_assert!(initializer.is_callable());
-                        let status = self.call(cc, initializer, &constructor.into(), &[], retv);
-                        if matches!(status, Status::Exception) {
-                            return status;
-                        }
-                        retv.clone().into()
+                        // TODO: init cc and call on cc.
+                        self.call(cc, initializer, &constructor.into(), &[])?
                     } else {
                         Value2::UNDEFINED
                     };
@@ -639,17 +639,14 @@ impl<X> Runtime<X> {
                 ClassElementKind::StaticBlock => {
                     let block = element.value.unwrap();
                     debug_assert!(block.is_callable());
-                    let status = self.call(cc, block, &constructor.into(), &[], retv);
-                    if matches!(status, Status::Exception) {
-                        return status;
-                    }
+                    // TODO: init cc and call on cc.
+                    self.call(cc, block, &constructor.into(), &[])?;
                 }
                 _ => (),
             }
         }
 
-        *retv = Value::Object(constructor);
-        Status::Normal
+        Ok(constructor.into())
     }
 
     fn construct(
@@ -657,11 +654,10 @@ impl<X> Runtime<X> {
         constructor: HandleMut<Object>,
         new_target: HandleMut<Object>,
         cc: &mut CallContext,
-        retv: &mut Value,
-    ) -> Status {
+    ) -> Result<Value2, Value2> {
         logger::debug!(event = "construct", ?constructor, ?new_target);
         if !constructor.is_constructor() {
-            return type_error!(self, retv);
+            return Err(type_error!(self).into());
         }
 
         debug_assert!(constructor.is_callable());
@@ -692,48 +688,47 @@ impl<X> Runtime<X> {
             object.set_prototype(prototype);
 
             if constructor.is_class_constructor() {
-                let status = self.initialize_instance_elements(cc, object, constructor, retv);
+                // TODO: init cc
+                let status = self.initialize_instance_elements(cc, object, constructor);
                 if !matches!(status, Status::Normal) {
                     debug_assert!(matches!(status, Status::Exception));
-                    return status;
+                    return Err(cc.retv().clone().into());
                 }
             }
 
             cc.set_this(Value::Object(object));
-            Value::Object(object)
+            object.into()
         } else {
-            Value::Undefined
+            Value2::UNDEFINED
         };
 
         let stub = Lambda::from(closure.construct_stub);
-        let status = stub(self, cc, retv);
+        let status = stub(self, cc);
         if !matches!(status, Status::Normal) {
             debug_assert!(matches!(status, Status::Exception));
-            return status;
+            return Err(cc.retv().clone().into());
         }
 
         debug_assert!(matches!(status, Status::Normal));
-        if matches!(retv, Value::Object(_)) {
-            return Status::Normal;
+        if matches!(cc.retv(), Value::Object(_)) {
+            return Ok(cc.retv().clone().into());
         }
 
         if is_base_class {
-            debug_assert!(matches!(this, Value::Object(_)));
-            *retv = this;
-            return Status::Normal;
+            debug_assert!(this.is_object());
+            return Ok(this);
         }
 
-        if !matches!(retv, Value::Undefined) {
-            return type_error!(self, retv);
+        if !matches!(cc.retv(), Value::Undefined) {
+            return Err(type_error!(self).into());
         }
 
         if !cc.this().is_valid() {
-            return reference_error!(self, retv);
+            return Err(reference_error!(self).into());
         }
 
-        *retv = cc.this().clone();
-        debug_assert!(matches!(retv, Value::Object(_)));
-        Status::Normal
+        debug_assert!(matches!(cc.this(), Value::Object(_)));
+        Ok(cc.this().clone().into())
     }
 
     fn is_base_class(&self, constructor: HandleMut<Object>) -> bool {
@@ -745,33 +740,27 @@ impl<X> Runtime<X> {
 
     fn initialize_instance_elements(
         &mut self,
-        cc: &CallContext,
+        cc: &mut CallContext,
         mut this: HandleMut<Object>,
         constructor: HandleMut<Object>,
-        retv: &mut Value,
     ) -> Status {
         logger::debug!(event = "initialize_instance_elements", ?this, ?constructor);
         debug_assert!(constructor.is_class_constructor());
         let initializer = constructor.closure().class_initializer.unwrap();
         for field in initializer.fields() {
             let value = match field.initializer {
-                Some(initializer) => {
-                    let status = self.call(cc, initializer, &this.into(), &[], retv);
-                    if !matches!(status, Status::Normal) {
-                        debug_assert!(matches!(status, Status::Exception));
-                        return status;
-                    }
-                    retv.clone().into()
-                }
+                Some(initializer) => match self.call(cc, initializer, &this.into(), &[]) {
+                    Ok(value) => value,
+                    Err(value) => return cc.throws(value.into()),
+                },
                 None => Value2::UNDEFINED,
             };
             if let Err(err) = this.define_own_property(field.name.into(), Property::data_wec(value))
             {
-                *retv = self.create_exception(err);
-                return Status::Exception;
+                return cc.throws(self.create_exception(err));
             }
         }
-        Status::Normal
+        cc.returns(Value::Undefined)
     }
 
     // #sec-instanceofoperator

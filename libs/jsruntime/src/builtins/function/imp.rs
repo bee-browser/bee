@@ -18,13 +18,10 @@ use crate::types::Value2;
 use super::logger;
 
 macro_rules! catch {
-    ($result:expr; $runtime:expr, $retv:expr) => {
+    ($result:expr; $runtime:expr, $cc:expr) => {
         match $result {
             Ok(v) => v,
-            Err(err) => {
-                *$retv = $runtime.create_exception(err);
-                return Status::Exception;
-            }
+            Err(err) => return $cc.throws($runtime.create_exception(err)),
         }
     };
 }
@@ -36,27 +33,24 @@ pub fn constructor<X>(_runtime: &mut Runtime<X>, _cc: &mut CallContext) -> Resul
 }
 
 //#sec-function.prototype.apply prototype.function { "no_adapter": true }
-pub fn function_prototype_apply<X>(
-    runtime: &mut Runtime<X>,
-    cc: &mut CallContext,
-    retv: &mut Value,
-) -> Status {
+pub fn function_prototype_apply<X>(runtime: &mut Runtime<X>, cc: &mut CallContext) -> Status {
     logger::debug!(event = "function_prototype_apply");
-    let func = catch!(runtime.this_func(cc.this()); runtime, retv);
+    let func = catch!(runtime.this_func(cc.this()); runtime, cc);
     let this = cc.arg(0);
-    match cc.arg(1).clone().into() {
+    let result = match cc.arg(1).clone().into() {
         Value2::NONE => unreachable!(),
         Value2::UNDEFINED | Value2::NULL => {
             // TODO: PrepareForTailCall()
-            runtime.call(cc, func, this, &[], retv)
+            runtime.call(cc, func, this, &[])
         }
         args => {
-            let args = catch!(runtime.create_vec_from_array_like(args); runtime, retv);
+            let args = catch!(runtime.create_vec_from_array_like(args); runtime, cc);
             let args: Vec<Value> = args.into_iter().map(Value::from).collect();
             // TODO: PrepareForTailCall()
-            runtime.call(cc, func, this, &args, retv)
+            runtime.call(cc, func, this, &args)
         }
-    }
+    };
+    cc.handle_result(result)
 }
 
 //#sec-function.prototype.bind prototype.function
@@ -96,13 +90,9 @@ pub fn function_prototype_bind<X>(
 }
 
 //#sec-function.prototype.call prototype.function { "no_adapter": true }
-pub fn function_prototype_call<X>(
-    runtime: &mut Runtime<X>,
-    cc: &mut CallContext,
-    retv: &mut Value,
-) -> Status {
+pub fn function_prototype_call<X>(runtime: &mut Runtime<X>, cc: &mut CallContext) -> Status {
     logger::debug!(event = "function_prototype_call");
-    let func = catch!(runtime.this_func(cc.this()); runtime, retv);
+    let func = catch!(runtime.this_func(cc.this()); runtime, cc);
     let this = cc.arg(0);
     let args = if cc.args().len() > 1 {
         &cc.args()[1..]
@@ -110,7 +100,8 @@ pub fn function_prototype_call<X>(
         &[]
     };
     // TODO: PrepareForTailCall()
-    runtime.call(cc, func, this, args, retv)
+    let result = runtime.call(cc, func, this, args);
+    cc.handle_result(result)
 }
 
 //#sec-function.prototype.tostring prototype.function
@@ -138,19 +129,16 @@ impl<X> Runtime<X> {
         this: &Value,
         args: &[Value],
     ) -> Result<HandleMut<Object>, Error> {
-        extern "C" fn bound_function<X>(
-            runtime: &mut Runtime<X>,
-            cc: &mut CallContext,
-            retv: &mut Value,
-        ) -> Status {
+        extern "C" fn bound_function<X>(runtime: &mut Runtime<X>, cc: &mut CallContext) -> Status {
             let closure = cc.closure();
             let (func, this, mut args) = closure.get_bound_function_params();
             args.extend_from_slice(cc.args());
-            if let Value::Object(new_target) = cc.new_target() {
-                runtime.construct(func, *new_target, cc, retv)
+            let result = if let Value::Object(new_target) = cc.new_target() {
+                runtime.construct(func, *new_target, cc)
             } else {
-                runtime.call(cc, func, this, &args, retv)
-            }
+                runtime.call(cc, func, this, &args)
+            };
+            cc.handle_result(result)
         }
 
         let prototype = func.prototype();

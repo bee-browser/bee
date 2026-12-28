@@ -13,8 +13,7 @@ use crate::types::CallContext;
 use crate::types::Object;
 use crate::types::Property;
 use crate::types::Status;
-use crate::types::Value;
-use crate::types::Value2;
+use crate::types::Value2 as Value;
 
 use super::BuiltinFunctionParams;
 
@@ -29,7 +28,7 @@ impl<X> Runtime<X> {
 
     /// Returns `true` if `value` holds a {{metadata.class}} object.
     #[allow(unused)]
-    pub(crate) fn value_is_{{metadata.id}}_object(&self, value: Value2) -> bool {
+    pub(crate) fn value_is_{{metadata.id}}_object(&self, value: Value) -> bool {
         value.is_object() && self.is_{{metadata.id}}_object(value.as_object())
     }
 
@@ -106,36 +105,19 @@ impl<X> Runtime<X> {
 extern "C" fn {{metadata.id}}_constructor<X>(
     runtime: &mut Runtime<X>,
     cc: &mut CallContext,
-    retv: &mut Value,
 ) -> Status {
     match imp::constructor(runtime, cc) {
-        Ok(value) => {
-            *retv = value;
-            Status::Normal
-        }
-        Err(err) => {
-            *retv = runtime.create_exception(err);
-            Status::Exception
-        }
+        Ok(value) => cc.returns(value),
+        Err(err) => cc.throws(runtime.create_exception(err)),
     }
 }
 {{#each constructorProperties}}
 {{#if (eq kind "constructor.function")}}
 
-extern "C" fn {{imp}}<X>(
-    runtime: &mut Runtime<X>,
-    cc: &mut CallContext,
-    retv: &mut Value,
-) -> Status {
+extern "C" fn {{imp}}<X>(runtime: &mut Runtime<X>, cc: &mut CallContext) -> Status {
     match imp::{{imp}}(runtime, cc) {
-        Ok(value) => {
-            *retv = value;
-            Status::Normal
-        }
-        Err(err) => {
-            *retv = runtime.create_exception(err);
-            Status::Exception
-        }
+        Ok(value) => cc.returns(value),
+        Err(err) => cc.throws(runtime.create_exception(err)),
     }
 }
 {{/if}}
@@ -143,23 +125,13 @@ extern "C" fn {{imp}}<X>(
 {{#each prototypeProperties}}
 {{#if (eq kind "prototype.function")}}
 
-extern "C" fn {{imp}}<X>(
-    runtime: &mut Runtime<X>,
-    cc: &mut CallContext,
-    retv: &mut Value,
-) -> Status {
+extern "C" fn {{imp}}<X>(runtime: &mut Runtime<X>, cc: &mut CallContext) -> Status {
     {{#if options.no_adapter}}
-    imp::{{imp}}(runtime, cc, retv)
+    imp::{{imp}}(runtime, cc)
     {{else}}
     match imp::{{imp}}(runtime, cc) {
-        Ok(value) => {
-            *retv = value;
-            Status::Normal
-        }
-        Err(err) => {
-            *retv = runtime.create_exception(err);
-            Status::Exception
-        }
+        Ok(value) => cc.returns(value),
+        Err(err) => cc.throws(runtime.create_exception(err)),
     }
     {{/if}}
 }

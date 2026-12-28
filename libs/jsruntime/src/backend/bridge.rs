@@ -15,6 +15,7 @@ use crate::types::Lambda;
 use crate::types::Object;
 use crate::types::Promise;
 use crate::types::PropertyKey;
+use crate::types::ReturnValue;
 use crate::types::Status;
 use crate::types::String;
 use crate::types::Value;
@@ -48,7 +49,6 @@ macro_rules! into_capture {
 pub(crate) extern "C" fn runtime_lazy_compile_normal<X>(
     runtime: &mut Runtime<X>,
     cc: &mut CallContext,
-    retv: &mut Value,
 ) -> Status {
     logger::debug!(event = "runtime_lazy_compile_normal");
 
@@ -77,16 +77,15 @@ pub(crate) extern "C" fn runtime_lazy_compile_normal<X>(
     cc.closure().construct_stub = construct_stub.into();
 
     if matches!(cc.new_target(), Value::Undefined) {
-        call_stub(runtime, cc, retv)
+        call_stub(runtime, cc)
     } else {
-        construct_stub(runtime, cc, retv)
+        construct_stub(runtime, cc)
     }
 }
 
 pub(crate) extern "C" fn runtime_lazy_compile_ramp<X>(
     runtime: &mut Runtime<X>,
     cc: &mut CallContext,
-    retv: &mut Value,
 ) -> Status {
     logger::debug!(event = "runtime_lazy_compile_ramp");
 
@@ -125,16 +124,15 @@ pub(crate) extern "C" fn runtime_lazy_compile_ramp<X>(
     cc.closure().construct_stub = construct_stub.into();
 
     if matches!(cc.new_target(), Value::Undefined) {
-        call_stub(runtime, cc, retv)
+        call_stub(runtime, cc)
     } else {
-        construct_stub(runtime, cc, retv)
+        construct_stub(runtime, cc)
     }
 }
 
 pub(crate) extern "C" fn runtime_lazy_compile_coroutine<X>(
     runtime: &mut Runtime<X>,
     cc: &mut CallContext,
-    retv: &mut Value,
 ) -> Status {
     logger::debug!(event = "runtime_lazy_compile_coroutine");
 
@@ -152,7 +150,7 @@ pub(crate) extern "C" fn runtime_lazy_compile_coroutine<X>(
     coroutine.closure.call_stub = lambda.into();
     coroutine.closure.construct_stub = lambda.into();
 
-    lambda(runtime, cc, retv)
+    lambda(runtime, cc)
 }
 
 // Stub functions for [[Call]]
@@ -173,20 +171,18 @@ fn get_call_stub<X>(func: &Function) -> Option<Lambda<X>> {
 // For [[IsClassConstructor]]
 extern "C" fn call_stub_for_class_constructor<X>(
     runtime: &mut Runtime<X>,
-    _cc: &mut CallContext,
-    retv: &mut Value,
+    cc: &mut CallContext,
 ) -> Status {
     logger::debug!(event = "call_stub_for_class_constructor");
 
     // Always throw a TypeError.
-    type_error!(runtime, retv)
+    cc.throws(type_error!(runtime).into())
 }
 
 // #sec-ordinarycallbindthis
 extern "C" fn call_stub_this_binding_capture<X>(
     runtime: &mut Runtime<X>,
     cc: &mut CallContext,
-    retv: &mut Value,
 ) -> Status {
     logger::debug!(event = "call_stub_this_binding_capture");
 
@@ -197,7 +193,7 @@ extern "C" fn call_stub_this_binding_capture<X>(
     let lambda = Lambda::from(cc.closure().lambda);
     // We expect TCO to optimize the following call into a jump instruction.
     // DO NOT USE local variables that implement `Drop`.
-    lambda(runtime, cc, retv)
+    lambda(runtime, cc)
 }
 
 // #sec-ordinarycallbindthis
@@ -206,7 +202,6 @@ extern "C" fn call_stub_this_binding_capture<X>(
 extern "C" fn call_stub_this_binding_global_object<X>(
     runtime: &mut Runtime<X>,
     cc: &mut CallContext,
-    retv: &mut Value,
 ) -> Status {
     logger::debug!(event = "call_stub_this_binding_global_object");
 
@@ -215,7 +210,7 @@ extern "C" fn call_stub_this_binding_global_object<X>(
     let lambda = Lambda::from(cc.closure().lambda);
     // We expect TCO to optimize the following call into a jump instruction.
     // DO NOT USE local variables that implement `Drop`.
-    lambda(runtime, cc, retv)
+    lambda(runtime, cc)
 }
 
 // #sec-ordinarycallbindthis
@@ -225,7 +220,6 @@ extern "C" fn call_stub_this_binding_global_object<X>(
 extern "C" fn call_stub_this_binding_quirk<X>(
     runtime: &mut Runtime<X>,
     cc: &mut CallContext,
-    retv: &mut Value,
 ) -> Status {
     logger::debug!(event = "call_stub_this_binding_quirk");
 
@@ -238,7 +232,7 @@ extern "C" fn call_stub_this_binding_quirk<X>(
     let lambda = Lambda::from(cc.closure().lambda);
     // We expect TCO to optimize the following call into a jump instruction.
     // DO NOT USE local variables that implement `Drop`.
-    lambda(runtime, cc, retv)
+    lambda(runtime, cc)
 }
 
 // Stub functions for [[Construct]]
@@ -260,7 +254,6 @@ fn get_construct_stub<X>(func: &Function) -> Option<Lambda<X>> {
 extern "C" fn construct_stub_this_binding_capture<X>(
     runtime: &mut Runtime<X>,
     cc: &mut CallContext,
-    retv: &mut Value,
 ) -> Status {
     logger::debug!(event = "construct_stub_this_binding_capture");
 
@@ -271,7 +264,7 @@ extern "C" fn construct_stub_this_binding_capture<X>(
     let lambda = Lambda::from(cc.closure().lambda);
     // We expect TCO to optimize the following call into a jump instruction.
     // DO NOT USE local variables that implement `Drop`.
-    lambda(runtime, cc, retv)
+    lambda(runtime, cc)
 }
 
 // #sec-ecmascript-function-objects-construct-argumentslist-newtarget
@@ -280,7 +273,6 @@ extern "C" fn construct_stub_this_binding_capture<X>(
 extern "C" fn construct_stub_this_binding_global_object<X>(
     runtime: &mut Runtime<X>,
     cc: &mut CallContext,
-    retv: &mut Value,
 ) -> Status {
     logger::debug!(event = "construct_stub_this_binding_global_object");
 
@@ -289,7 +281,7 @@ extern "C" fn construct_stub_this_binding_global_object<X>(
     let lambda = Lambda::from(cc.closure().lambda);
     // We expect TCO to optimize the following call into a jump instruction.
     // DO NOT USE local variables that implement `Drop`.
-    lambda(runtime, cc, retv)
+    lambda(runtime, cc)
 }
 
 // #sec-ecmascript-function-objects-construct-argumentslist-newtarget
@@ -299,7 +291,6 @@ extern "C" fn construct_stub_this_binding_global_object<X>(
 extern "C" fn construct_stub_this_binding_quirk<X>(
     runtime: &mut Runtime<X>,
     cc: &mut CallContext,
-    retv: &mut Value,
 ) -> Status {
     logger::debug!(event = "construct_stub_this_binding_quirk");
 
@@ -312,7 +303,7 @@ extern "C" fn construct_stub_this_binding_quirk<X>(
     let lambda = Lambda::from(cc.closure().lambda);
     // We expect TCO to optimize the following call into a jump instruction.
     // DO NOT USE local variables that implement `Drop`.
-    lambda(runtime, cc, retv)
+    lambda(runtime, cc)
 }
 
 // #sec-toboolean
@@ -910,7 +901,9 @@ pub(crate) extern "C" fn runtime_build_class<X>(
     let parent = unsafe { parent.as_ref() };
     // SAFETY: XXX
     let elements = unsafe { std::slice::from_raw_parts(elements, num_elements as usize) };
-    runtime.build_class(name, parent, elements, cc, retv)
+    let result = runtime.build_class(name, parent, elements, cc);
+    *retv = result.value();
+    result.status()
 }
 
 pub(crate) extern "C" fn runtime_construct<X>(
@@ -921,7 +914,9 @@ pub(crate) extern "C" fn runtime_construct<X>(
     retv: &mut Value,
 ) -> Status {
     logger::debug!(event = "runtime_construct");
-    runtime.construct(constructor, new_target, cc, retv)
+    let result = runtime.construct(constructor, new_target, cc);
+    *retv = result.value();
+    result.status()
 }
 
 pub(crate) extern "C" fn runtime_initialize_instance_elements<X>(
@@ -932,7 +927,9 @@ pub(crate) extern "C" fn runtime_initialize_instance_elements<X>(
     retv: &mut Value,
 ) -> Status {
     logger::debug!(event = "runtime_initialize_instance_elements");
-    runtime.initialize_instance_elements(cc, this, constructor, retv)
+    let status = runtime.initialize_instance_elements(cc, this, constructor);
+    *retv = cc.retv().clone();
+    status
 }
 
 pub(crate) extern "C" fn runtime_panic<X>(

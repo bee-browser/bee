@@ -13,7 +13,6 @@ use crate::types::CallContext;
 use crate::types::Object;
 use crate::types::Property;
 use crate::types::Status;
-use crate::types::Value;
 
 use super::BuiltinFunctionParams;
 
@@ -60,20 +59,10 @@ impl<X> Runtime<X> {
 {{#each globalProperties}}
 {{#if (eq kind "global.function")}}
 
-extern "C" fn {{imp}}<X>(
-    runtime: &mut Runtime<X>,
-    cc: &mut CallContext,
-    retv: &mut Value,
-) -> Status {
+extern "C" fn {{imp}}<X>(runtime: &mut Runtime<X>, cc: &mut CallContext) -> Status {
     match imp::{{imp}}(runtime, cc) {
-        Ok(value) => {
-            *retv = value;
-            Status::Normal
-        }
-        Err(err) => {
-            *retv = runtime.create_exception(err);
-            Status::Exception
-        }
+        Ok(value) => cc.returns(value),
+        Err(err) => cc.throws(runtime.create_exception(err)),
     }
 }
 {{/if}}

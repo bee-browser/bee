@@ -57,8 +57,6 @@ pub fn make_lambda_signature(module: &mut impl Module) -> ir::Signature {
     sig.params.push(ir::AbiParam::new(addr_type));
     // cc: &mut CallContext
     sig.params.push(ir::AbiParam::new(addr_type));
-    // retv: &mut Value
-    sig.params.push(ir::AbiParam::new(addr_type));
 
     // #[repr(u32)] Status
     sig.returns.push(ir::AbiParam::new(ir::types::I32));

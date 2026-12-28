@@ -3,8 +3,7 @@ use crate::types::CallContext;
 use crate::types::Value;
 
 /// Lambda function.
-pub type Lambda<X> =
-    extern "C" fn(runtime: &mut Runtime<X>, cc: &mut CallContext, retv: &mut Value) -> Status;
+pub type Lambda<X> = extern "C" fn(runtime: &mut Runtime<X>, cc: &mut CallContext) -> Status;
 
 impl<X> From<LambdaAddr> for Lambda<X> {
     fn from(value: LambdaAddr) -> Self {
@@ -28,11 +27,7 @@ where
     host_fn_wrapper::<F, R, X>
 }
 
-extern "C" fn host_fn_wrapper<F, R, X>(
-    runtime: &mut Runtime<X>,
-    cc: &mut CallContext,
-    retv: &mut Value,
-) -> Status
+extern "C" fn host_fn_wrapper<F, R, X>(runtime: &mut Runtime<X>, cc: &mut CallContext) -> Status
 where
     F: Fn(&mut Runtime<X>, &[Value]) -> R + 'static,
     R: Clone + ReturnValue,
@@ -44,8 +39,7 @@ where
     let args = cc.args();
     // TODO: The return value is copied twice.  That's inefficient.
     let result = host_fn(runtime, args);
-    *retv = result.value();
-    result.status()
+    cc.handle_result(result)
 }
 
 /// The return value type of `Lambda` function.

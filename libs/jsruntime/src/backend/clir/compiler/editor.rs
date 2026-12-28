@@ -246,12 +246,16 @@ impl<'a> Editor<'a> {
         ArgvIr(self.put_load_addr(cc, CallContext::ARGV_OFFSET))
     }
 
-    pub fn retv(&self) -> AnyIr {
-        AnyIr(self.lambda_params(2))
+    pub fn retv(&mut self) -> AnyIr {
+        const OFFSET: i64 = CallContext::RETV_OFFSET as i64;
+        let cc = self.call_context();
+        AnyIr(self.builder.ins().iadd_imm_u(cc, OFFSET))
     }
 
-    pub fn exception(&self) -> AnyIr {
-        AnyIr(self.lambda_params(2))
+    pub fn exception(&mut self) -> AnyIr {
+        const OFFSET: i64 = CallContext::RETV_OFFSET as i64;
+        let cc = self.call_context();
+        AnyIr(self.builder.ins().iadd_imm_u(cc, OFFSET))
     }
 
     fn lambda_params(&self, index: usize) -> ir::Value {
@@ -269,7 +273,6 @@ impl<'a> Editor<'a> {
                 self.put_assert_envp_is_non_null(support);
             }
             self.put_assert_argv_is_non_null(support);
-            self.put_assert_retv_is_non_null(support);
         }
     }
 
@@ -301,11 +304,6 @@ impl<'a> Editor<'a> {
     fn put_assert_argv_is_non_null(&mut self, support: &mut impl EditorSupport) {
         let argv = self.argv();
         self.put_assert_non_null(support, argv.0, c"argv must be non-null");
-    }
-
-    fn put_assert_retv_is_non_null(&mut self, support: &mut impl EditorSupport) {
-        let retv = self.retv();
-        self.put_assert_non_null(support, retv.0, c"retv must be non-null");
     }
 
     // arguments
@@ -770,11 +768,13 @@ impl<'a> Editor<'a> {
             .builder
             .ins()
             .stack_addr(self.addr_type, self.callee_cc, 0);
-        let args = &[self.runtime(), callee_cc, retv.0];
+        let args = &[self.runtime(), callee_cc];
         let call = self
             .builder
             .ins()
             .call_indirect(self.lambda_sig, call_stub.0, args);
+        let v = self.put_get_retv_from_callee_cc();
+        self.put_store_any_to_any(v, retv);
         StatusIr(self.builder.inst_results(call)[0])
     }
 
@@ -907,6 +907,15 @@ impl<'a> Editor<'a> {
     }
 
     // call context
+
+    pub fn put_get_retv_from_callee_cc(&mut self) -> AnyIr {
+        const OFFSET: i32 = CallContext::RETV_OFFSET as i32;
+        AnyIr(
+            self.builder
+                .ins()
+                .stack_addr(self.addr_type, self.callee_cc, OFFSET),
+        )
+    }
 
     pub fn put_clear_new_target_of_callee_cc(&mut self) {
         const OFFSET: i32 = CallContext::NEW_TARGET_OFFSET as i32;

@@ -7,10 +7,16 @@ use crate::types::Coroutine;
 use crate::types::Object;
 use crate::types::Value;
 
+use super::ReturnValue;
+use super::Status;
+
 // TODO: collect addresses stored on the stack (gc)
 #[derive(Debug)]
 #[repr(C)]
 pub struct CallContext {
+    /// The return value.
+    retv: Value,
+
     /// A pointer to the environment.
     ///
     /// The actual type of the value varies depending on the type of the lambda function:
@@ -56,6 +62,7 @@ pub struct CallContext {
 impl CallContext {
     pub const SIZE: usize = std::mem::size_of::<Self>();
     pub const ALIGNMENT: usize = std::mem::align_of::<Self>();
+    pub const RETV_OFFSET: usize = std::mem::offset_of!(Self, retv);
     pub const ENVP_OFFSET: usize = std::mem::offset_of!(Self, envp);
     pub const NEW_TARGET_OFFSET: usize = std::mem::offset_of!(Self, new_target);
     pub const THIS_OFFSET: usize = std::mem::offset_of!(Self, this);
@@ -69,6 +76,7 @@ impl CallContext {
 
     pub(crate) fn new_for_entry(args: &[Value], this: Value) -> Self {
         Self {
+            retv: Value::None,
             envp: std::ptr::null_mut(),
             new_target: Value::Undefined,
             this,
@@ -88,6 +96,7 @@ impl CallContext {
         args: &[Value],
     ) -> Self {
         Self {
+            retv: Value::None,
             envp: coroutine.as_ptr() as *mut std::ffi::c_void,
             new_target: Value::Undefined,
             this,
@@ -109,6 +118,7 @@ impl CallContext {
         args: &[Value],
     ) -> Self {
         Self {
+            retv: Value::None,
             envp: closure.as_ptr() as *mut std::ffi::c_void,
             new_target: Value::Undefined,
             this: this.clone(),
@@ -120,6 +130,25 @@ impl CallContext {
             argc_max: args.len() as u16,
             argv: args.as_ptr(),
         }
+    }
+
+    pub(crate) fn returns(&mut self, value: Value) -> Status {
+        self.retv = value;
+        Status::Normal
+    }
+
+    pub(crate) fn throws(&mut self, error: Value) -> Status {
+        self.retv = error;
+        Status::Exception
+    }
+
+    pub(crate) fn handle_result<T: ReturnValue>(&mut self, result: T) -> Status {
+        self.retv = result.value();
+        result.status()
+    }
+
+    pub(crate) fn retv(&self) -> &Value {
+        &self.retv
     }
 
     pub(crate) fn new_target(&self) -> &Value {

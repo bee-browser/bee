@@ -332,8 +332,6 @@ where
         params.push(ir::AbiParam::new(addr_type));
         // cc: &mut CallContext
         params.push(ir::AbiParam::new(addr_type));
-        // retv: &mut Value
-        params.push(ir::AbiParam::new(addr_type));
 
         // #[repr(u32)] Status
         func_ir
