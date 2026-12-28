@@ -42,7 +42,7 @@ jobs:
             core.exportVariable("PR_BASE", prEvent.pull_request.base.ref);
             core.exportVariable("PR_BASE_SHA", prEvent.pull_request.base.sha);
             core.exportVariable("PR_NUMBER", prEvent.number);
-      - uses: bencherdev/bencher@c6b42f11edb51a77f1df038b1b5a9f0108a03d2b # v0.6.21
+      - uses: bencherdev/bencher@b17f70b15606e3ff45fc2b7b6b31cb7aa92289c5 # v0.6.22
       - name: Upload benchmark results
         run: >-
           bencher run
