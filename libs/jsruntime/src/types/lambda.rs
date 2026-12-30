@@ -1,6 +1,7 @@
 use crate::Runtime;
 use crate::types::CallContext;
 use crate::types::Value;
+use crate::types::Value2;
 
 /// Lambda function.
 pub type Lambda<X> = extern "C" fn(runtime: &mut Runtime<X>, cc: &mut CallContext) -> Status;
@@ -85,26 +86,26 @@ impl std::fmt::Debug for LambdaAddr {
 
 pub trait ReturnValue {
     fn status(&self) -> Status;
-    fn value(&self) -> Value;
+    fn value(&self) -> Value2;
 }
 
 impl<T> ReturnValue for T
 where
-    T: Clone + Into<Value>,
+    T: Clone + Into<Value2>,
 {
     fn status(&self) -> Status {
         Status::Normal
     }
 
-    fn value(&self) -> Value {
+    fn value(&self) -> Value2 {
         self.clone().into()
     }
 }
 
 impl<T, E> ReturnValue for Result<T, E>
 where
-    T: Clone + Into<Value>,
-    E: Clone + Into<Value>,
+    T: Clone + Into<Value2>,
+    E: Clone + Into<Value2>,
 {
     fn status(&self) -> Status {
         if self.is_ok() {
@@ -114,7 +115,7 @@ where
         }
     }
 
-    fn value(&self) -> Value {
+    fn value(&self) -> Value2 {
         match self {
             Ok(v) => v.clone().into(),
             Err(err) => err.clone().into(),

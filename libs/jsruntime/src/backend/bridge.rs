@@ -902,7 +902,7 @@ pub(crate) extern "C" fn runtime_build_class<X>(
     // SAFETY: XXX
     let elements = unsafe { std::slice::from_raw_parts(elements, num_elements as usize) };
     let result = runtime.build_class(name, parent, elements, cc);
-    *retv = result.value();
+    *retv = result.value().into();
     result.status()
 }
 
@@ -915,7 +915,7 @@ pub(crate) extern "C" fn runtime_construct<X>(
 ) -> Status {
     logger::debug!(event = "runtime_construct");
     let result = runtime.construct(constructor, new_target, cc);
-    *retv = result.value();
+    *retv = result.value().into();
     result.status()
 }
 

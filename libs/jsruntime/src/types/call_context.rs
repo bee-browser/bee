@@ -143,7 +143,7 @@ impl CallContext {
     }
 
     pub(crate) fn handle_result<T: ReturnValue>(&mut self, result: T) -> Status {
-        self.retv = result.value();
+        self.retv = result.value().into();
         result.status()
     }
 
