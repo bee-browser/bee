@@ -117,7 +117,7 @@ pub fn object_prototype_has_own_property<X>(
 ) -> Result<Value, Error> {
     logger::debug!(event = "object_prototype_has_own_property");
     let key = runtime.value_to_property_key(cc.arg(0))?;
-    let obj = runtime.value_to_object(cc.this().clone().into())?;
+    let obj = runtime.value_to_object(cc.this())?;
     match obj.get_own_property(&key) {
         Some(_) => Ok(Value::TRUE),
         None => Ok(Value::FALSE),
@@ -135,7 +135,7 @@ pub fn object_prototype_is_prototype_of<X>(
         arg if arg.is_object() => arg.as_object(),
         _ => return Ok(Value::FALSE),
     };
-    let obj = runtime.value_to_object(cc.this().clone().into())?;
+    let obj = runtime.value_to_object(cc.this())?;
     loop {
         value = match value.prototype() {
             Some(v) => v,
@@ -154,7 +154,7 @@ pub fn object_prototype_property_is_enumerable<X>(
 ) -> Result<Value, Error> {
     logger::debug!(event = "object_prototype_property_is_enumerable");
     let key = runtime.value_to_property_key(cc.arg(0))?;
-    let obj = runtime.value_to_object(cc.this().clone().into())?;
+    let obj = runtime.value_to_object(cc.this())?;
     match obj.get_own_property(&key) {
         Some(prop) => Ok(Value::Boolean(prop.is_enumerable())),
         None => Ok(Value::FALSE),
@@ -168,11 +168,11 @@ pub fn object_prototype_to_string<X>(
 ) -> Result<Value, Error> {
     logger::debug!(event = "object_prototype_to_string");
     match cc.this() {
-        Value::None => unreachable!(),
-        Value::Undefined => Ok(Value::String(const_string_handle!("[object Undefined]"))),
-        Value::Null => Ok(Value::String(const_string_handle!("[object Null]"))),
+        Value2::NONE => unreachable!(),
+        Value2::UNDEFINED => Ok(Value::String(const_string_handle!("[object Undefined]"))),
+        Value2::NULL => Ok(Value::String(const_string_handle!("[object Null]"))),
         this => {
-            let obj = runtime.value_to_object(this.clone().into())?;
+            let obj = runtime.value_to_object(this)?;
             // TODO(feat): IsArray(obj), "[object Array]"
             // TODO(feat): "[object Arguments]"
             if obj.is_callable() {
@@ -198,9 +198,7 @@ pub fn object_prototype_value_of<X>(
     cc: &mut CallContext,
 ) -> Result<Value, Error> {
     logger::debug!(event = "object_prototype_value_of");
-    Ok(Value::Object(
-        runtime.value_to_object(cc.this().clone().into())?,
-    ))
+    Ok(Value::Object(runtime.value_to_object(cc.this())?))
 }
 
 // helpers

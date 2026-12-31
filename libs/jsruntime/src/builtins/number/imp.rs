@@ -58,13 +58,18 @@ pub fn number_prototype_to_string<X>(
 }
 
 // #sec-thisnumbervalue
-fn this_number_value(value: &Value) -> Result<f64, Error> {
-    match value {
-        Value::None => unreachable!(),
-        Value::Number(value) => Ok(*value),
-        Value::Object(value) if value.is_number() => Ok(value.number()),
-        _ => type_error!(),
+fn this_number_value(value: Value2) -> Result<f64, Error> {
+    debug_assert!(value.is_valid());
+    if value.is_number() {
+        return Ok(value.as_f64());
     }
+    if value.is_object() {
+        let object = value.as_object();
+        if object.is_number() {
+            return Ok(object.number());
+        }
+    }
+    type_error!()
 }
 
 // helpers

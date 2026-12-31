@@ -437,7 +437,11 @@ where
         debug_assert_eq!(self.max_capture_buffer_len, 0);
         if func.is_this_binding_captured() {
             let this = self.editor.this_argument();
-            let capture_addr = self.perform_create_capture(func, this);
+            // TODO: must be capture the 'this' argument.
+            let v = self.emit_create_any();
+            self.editor
+                .put_runtime_value2_to_value(self.support, this, v);
+            let capture_addr = self.perform_create_capture(func, v);
             self.this_capture = Some(capture_addr);
             self.max_capture_buffer_len = size_of::<usize>() as u16;
         }
@@ -1113,7 +1117,10 @@ where
         let then_block = self.editor.create_block();
         let end_block = self.editor.create_block();
         // if this.is_none()
-        let is_none = self.editor.put_is_none(this);
+        let v = self.emit_create_any();
+        self.editor
+            .put_runtime_value2_to_value(self.support, this, v);
+        let is_none = self.editor.put_is_none(v);
         self.editor
             .put_branch(is_none, then_block, &[], end_block, &[]);
         // {
@@ -1122,7 +1129,7 @@ where
         // }
         self.editor.switch_to_block(end_block);
 
-        self.operand_stack.push(Operand::Any(this, None));
+        self.operand_stack.push(Operand::Any(v, None));
     }
 
     fn process_super(&mut self) {
@@ -1463,14 +1470,12 @@ where
 
         let closure = self.emit_load_closure_or_throw_type_error(object);
 
-        if let Some(owner) = owner {
-            let dst = self.editor.put_get_this_from_callee_cc();
-            self.emit_store_property_owner_to_any(owner, dst);
+        let this = if let Some(owner) = owner {
+            self.emit_property_owner_to_value(owner)
         } else {
-            let this = self.editor.this_argument();
-            let dst = self.editor.put_get_this_from_callee_cc();
-            self.editor.put_store_any_to_any(this, dst);
-        }
+            self.editor.this_argument()
+        };
+        self.editor.put_store_this_to_callee_cc(this);
 
         let retv = self.emit_create_any();
         let status = self
@@ -1482,15 +1487,17 @@ where
         self.operand_stack.push(Operand::Any(retv, None));
     }
 
-    fn emit_store_property_owner_to_any(&mut self, owner: PropertyOwner, any: AnyIr) {
+    fn emit_property_owner_to_value(&mut self, owner: PropertyOwner) -> Value2Ir {
         match owner {
-            PropertyOwner::Undefined => self.editor.put_store_undefined_to_any(any),
-            PropertyOwner::Null => self.editor.put_store_null_to_any(any),
-            PropertyOwner::Boolean(value) => self.editor.put_store_boolean_to_any(value, any),
-            PropertyOwner::Number(value) => self.editor.put_store_number_to_any(value, any),
-            PropertyOwner::String(value) => self.editor.put_store_string_to_any(value, any),
-            PropertyOwner::Object(value) => self.editor.put_store_object_to_any(value, any),
-            PropertyOwner::Any(value) => self.editor.put_store_any_to_any(value, any),
+            PropertyOwner::Undefined => self.editor.put_const_value(Value2::UNDEFINED),
+            PropertyOwner::Null => self.editor.put_const_value(Value2::NULL),
+            PropertyOwner::Boolean(value) => self.editor.put_boolean_to_value(value),
+            PropertyOwner::Number(value) => self.editor.put_number_to_value(value),
+            PropertyOwner::String(value) => self.editor.put_string_to_value(value),
+            PropertyOwner::Object(value) => self.editor.put_object_to_value(value),
+            PropertyOwner::Any(value) => {
+                self.editor.put_runtime_value_to_value2(self.support, value)
+            }
         }
     }
 
@@ -1550,7 +1557,8 @@ where
             // #sec-super-keyword-runtime-semantics-evaluation
 
             // TODO: BindThisValue
-            self.editor.put_store_this_argument(retv);
+            let v2 = self.editor.put_runtime_value_to_value2(self.support, retv);
+            self.editor.put_store_this_argument(v2);
 
             let constructor = self.editor.put_load_func();
             if self.support.is_runtime_assert_enabled() {

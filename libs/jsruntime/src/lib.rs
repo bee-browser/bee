@@ -278,7 +278,7 @@ impl<X> Runtime<X> {
         &mut self,
         caller: &CallContext,
         callable: HandleMut<Object>,
-        this: &Value,
+        this: Value2,
         args: &[Value2],
     ) -> Result<Value2, Value2> {
         logger::debug!(event = "call", ?callable, ?this, ?args);
@@ -305,9 +305,9 @@ impl<X> Runtime<X> {
         let mut cc = CallContext::new_for_entry(
             &[],
             if module {
-                Value::Undefined
+                Value2::UNDEFINED
             } else {
-                Value::Object(self.builtins.global_object)
+                self.builtins.global_object.into()
             },
         );
         let status = lambda(self, &mut cc);
@@ -627,7 +627,7 @@ impl<X> Runtime<X> {
                     let value = if let Some(initializer) = element.value {
                         debug_assert!(initializer.is_callable());
                         // TODO: init cc and call on cc.
-                        self.call(cc, initializer, &constructor.into(), &[])?
+                        self.call(cc, initializer, constructor.into(), &[])?
                     } else {
                         Value2::UNDEFINED
                     };
@@ -639,7 +639,7 @@ impl<X> Runtime<X> {
                     let block = element.value.unwrap();
                     debug_assert!(block.is_callable());
                     // TODO: init cc and call on cc.
-                    self.call(cc, block, &constructor.into(), &[])?;
+                    self.call(cc, block, constructor.into(), &[])?;
                 }
                 _ => (),
             }
@@ -666,7 +666,7 @@ impl<X> Runtime<X> {
         cc.set_func(constructor);
         cc.set_closure(closure);
         cc.set_new_target(new_target);
-        cc.set_this(Value::None);
+        cc.set_this(Value2::NONE);
 
         let is_base_class = self.is_base_class(constructor);
 
@@ -695,7 +695,7 @@ impl<X> Runtime<X> {
                 }
             }
 
-            cc.set_this(Value::Object(object));
+            cc.set_this(object.into());
             object.into()
         } else {
             Value2::UNDEFINED
@@ -726,8 +726,8 @@ impl<X> Runtime<X> {
             return Err(reference_error!(self).into());
         }
 
-        debug_assert!(matches!(cc.this(), Value::Object(_)));
-        Ok(cc.this().clone().into())
+        debug_assert!(cc.this().is_object());
+        Ok(cc.this())
     }
 
     fn is_base_class(&self, constructor: HandleMut<Object>) -> bool {
@@ -748,7 +748,7 @@ impl<X> Runtime<X> {
         let initializer = constructor.closure().class_initializer.unwrap();
         for field in initializer.fields() {
             let value = match field.initializer {
-                Some(initializer) => match self.call(cc, initializer, &this.into(), &[]) {
+                Some(initializer) => match self.call(cc, initializer, this.into(), &[]) {
                     Ok(value) => value,
                     Err(value) => return cc.throws(value.into()),
                 },

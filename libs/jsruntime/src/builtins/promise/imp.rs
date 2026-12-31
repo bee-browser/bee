@@ -44,7 +44,7 @@ pub fn constructor<X>(runtime: &mut Runtime<X>, cc: &mut CallContext) -> Result<
     let result = runtime.call(
         cc,
         executor,
-        &Value::Undefined,
+        Value2::UNDEFINED,
         &[resolve.into(), reject.into()],
     );
     if let Err(value) = result {

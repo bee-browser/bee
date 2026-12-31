@@ -188,7 +188,14 @@ extern "C" fn call_stub_this_binding_capture<X>(
 
     // SAFETY: The capture of the outer `this` binding is always the first element in the capture
     // list.
-    cc.set_this(unsafe { cc.closure().captures().get_unchecked(0).value().clone() });
+    cc.set_this(unsafe {
+        cc.closure()
+            .captures()
+            .get_unchecked(0)
+            .value()
+            .clone()
+            .into()
+    });
 
     let lambda = Lambda::from(cc.closure().lambda);
     // We expect TCO to optimize the following call into a jump instruction.
@@ -205,7 +212,7 @@ extern "C" fn call_stub_this_binding_global_object<X>(
 ) -> Status {
     logger::debug!(event = "call_stub_this_binding_global_object");
 
-    cc.set_this(Value::Object(runtime.builtins.global_object));
+    cc.set_this(runtime.builtins.global_object.into());
 
     let lambda = Lambda::from(cc.closure().lambda);
     // We expect TCO to optimize the following call into a jump instruction.
@@ -223,11 +230,11 @@ extern "C" fn call_stub_this_binding_quirk<X>(
 ) -> Status {
     logger::debug!(event = "call_stub_this_binding_quirk");
 
-    cc.set_this(Value::Object(match cc.this() {
-        Value::None => unreachable!(),
-        Value::Undefined | Value::Null => runtime.builtins.global_object,
-        this => runtime.value_to_object(this.clone().into()).unwrap(),
-    }));
+    cc.set_this(match cc.this() {
+        Value2::NONE => unreachable!(),
+        Value2::UNDEFINED | Value2::NULL => runtime.builtins.global_object.into(),
+        this => runtime.value_to_object(this).unwrap().into(),
+    });
 
     let lambda = Lambda::from(cc.closure().lambda);
     // We expect TCO to optimize the following call into a jump instruction.
@@ -259,7 +266,14 @@ extern "C" fn construct_stub_this_binding_capture<X>(
 
     // SAFETY: The capture of the outer `this` binding is always the first element in the capture
     // list.
-    cc.set_this(unsafe { cc.closure().captures().get_unchecked(0).value().clone() });
+    cc.set_this(unsafe {
+        cc.closure()
+            .captures()
+            .get_unchecked(0)
+            .value()
+            .clone()
+            .into()
+    });
 
     let lambda = Lambda::from(cc.closure().lambda);
     // We expect TCO to optimize the following call into a jump instruction.
@@ -276,7 +290,7 @@ extern "C" fn construct_stub_this_binding_global_object<X>(
 ) -> Status {
     logger::debug!(event = "construct_stub_this_binding_global_object");
 
-    cc.set_this(Value::Object(runtime.builtins.global_object));
+    cc.set_this(runtime.builtins.global_object.into());
 
     let lambda = Lambda::from(cc.closure().lambda);
     // We expect TCO to optimize the following call into a jump instruction.
@@ -294,11 +308,11 @@ extern "C" fn construct_stub_this_binding_quirk<X>(
 ) -> Status {
     logger::debug!(event = "construct_stub_this_binding_quirk");
 
-    cc.set_this(Value::Object(match cc.this() {
-        Value::None => unreachable!(),
-        Value::Undefined | Value::Null => runtime.builtins.global_object,
-        this => runtime.value_to_object(this.clone().into()).unwrap(),
-    }));
+    cc.set_this(match cc.this() {
+        Value2::NONE => unreachable!(),
+        Value2::UNDEFINED | Value2::NULL => runtime.builtins.global_object.into(),
+        this => runtime.value_to_object(this).unwrap().into(),
+    });
 
     let lambda = Lambda::from(cc.closure().lambda);
     // We expect TCO to optimize the following call into a jump instruction.

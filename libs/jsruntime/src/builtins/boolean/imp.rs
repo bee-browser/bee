@@ -9,6 +9,7 @@ use crate::Runtime;
 use crate::types::CallContext;
 use crate::types::Object;
 use crate::types::Value;
+use crate::types::Value2;
 
 use super::logger;
 
@@ -43,13 +44,21 @@ pub fn boolean_prototype_to_string<X>(
     }
 }
 
-fn this_boolean_value(value: &Value) -> Result<bool, Error> {
-    match value {
-        Value::None => unreachable!(),
-        Value::Boolean(value) => Ok(*value),
-        Value::Object(value) if value.is_boolean() => Ok(value.boolean()),
-        _ => type_error!(),
+fn this_boolean_value(value: Value2) -> Result<bool, Error> {
+    debug_assert!(value.is_valid());
+    if value == Value2::FALSE {
+        return Ok(false);
     }
+    if value == Value2::TRUE {
+        return Ok(true);
+    }
+    if value.is_object() {
+        let object = value.as_object();
+        if object.is_boolean() {
+            return Ok(object.boolean());
+        }
+    }
+    type_error!()
 }
 
 // helpers

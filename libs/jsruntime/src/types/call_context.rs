@@ -34,7 +34,7 @@ pub struct CallContext {
     new_target: Value,
 
     /// The `this` argument.
-    this: Value,
+    this: Value2,
 
     /// The active function object.
     #[allow(unused)]
@@ -75,7 +75,7 @@ impl CallContext {
     pub const ARGC_MAX_OFFSET: usize = std::mem::offset_of!(Self, argc_max);
     pub const ARGV_OFFSET: usize = std::mem::offset_of!(Self, argv);
 
-    pub(crate) fn new_for_entry(args: &[Value2], this: Value) -> Self {
+    pub(crate) fn new_for_entry(args: &[Value2], this: Value2) -> Self {
         Self {
             retv: Value::None,
             envp: std::ptr::null_mut(),
@@ -93,7 +93,7 @@ impl CallContext {
 
     pub(crate) fn new_for_promise(
         coroutine: HandleMut<Coroutine>,
-        this: Value,
+        this: Value2,
         args: &[Value2],
     ) -> Self {
         Self {
@@ -115,14 +115,14 @@ impl CallContext {
         &self,
         func: HandleMut<Object>,
         closure: HandleMut<Closure>,
-        this: &Value,
+        this: Value2,
         args: &[Value2],
     ) -> Self {
         Self {
             retv: Value::None,
             envp: closure.as_ptr() as *mut std::ffi::c_void,
             new_target: Value::Undefined,
-            this: this.clone(),
+            this,
             func: Some(func),
             caller: self,
             flags: CallContextFlags::empty(),
@@ -164,11 +164,11 @@ impl CallContext {
         self.new_target = Value::Object(new_target);
     }
 
-    pub(crate) fn this(&self) -> &Value {
-        &self.this
+    pub(crate) fn this(&self) -> Value2 {
+        self.this
     }
 
-    pub(crate) fn set_this(&mut self, this: Value) {
+    pub(crate) fn set_this(&mut self, this: Value2) {
         self.this = this;
     }
 

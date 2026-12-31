@@ -170,6 +170,21 @@ impl<'a> Editor<'a> {
         self.put_assert(support, is_non_null, msg);
     }
 
+    pub fn put_assert_valid_value(
+        &mut self,
+        support: &mut impl EditorSupport,
+        value: Value2Ir,
+        msg: &'static CStr,
+    ) {
+        use ir::condcodes::IntCC::NotEqual;
+        let is_valid = BooleanIr(self.builder.ins().icmp_imm_u(
+            NotEqual,
+            value.0,
+            Value2::NONE.to_bits() as i64,
+        ));
+        self.put_assert(support, is_valid, msg);
+    }
+
     pub fn put_assert(
         &mut self,
         support: &mut impl EditorSupport,
@@ -207,15 +222,14 @@ impl<'a> Editor<'a> {
     ///
     /// Don't be confused.  The value is **NOT** equal to the return value of
     /// `ResolveThisBinding()` defined in the ECMA-262 specification.
-    pub fn this_argument(&mut self) -> AnyIr {
-        const OFFSET: i64 = CallContext::THIS_OFFSET as i64;
+    pub fn this_argument(&mut self) -> Value2Ir {
         let cc = self.call_context();
-        AnyIr(self.builder.ins().iadd_imm_u(cc, OFFSET))
+        Value2Ir(self.put_load_i64(cc, CallContext::THIS_OFFSET))
     }
 
-    pub fn put_store_this_argument(&mut self, this: AnyIr) {
+    pub fn put_store_this_argument(&mut self, this: Value2Ir) {
         let cc = self.call_context();
-        self.put_safe_copy_i128(this.0, cc, CallContext::THIS_OFFSET);
+        self.put_store(this.0, cc, CallContext::THIS_OFFSET);
     }
 
     pub fn put_load_func(&mut self) -> ObjectIr {
@@ -267,7 +281,7 @@ impl<'a> Editor<'a> {
         if self.runtime_assert_enabled {
             self.put_assert_runtime_is_non_null(support);
             self.put_assert_cc_is_non_null(support);
-            self.put_assert_this_is_non_null(support);
+            self.put_assert_this_is_valid(support);
             if is_entry {
                 self.put_assert_envp_is_null(support);
             } else {
@@ -287,9 +301,9 @@ impl<'a> Editor<'a> {
         self.put_assert_non_null(support, cc, c"cc must be non-null");
     }
 
-    fn put_assert_this_is_non_null(&mut self, support: &mut impl EditorSupport) {
+    fn put_assert_this_is_valid(&mut self, support: &mut impl EditorSupport) {
         let this = self.this_argument();
-        self.put_assert_non_null(support, this.0, c"this must be non-null");
+        self.put_assert_valid_value(support, this, c"this must be valid");
     }
 
     fn put_assert_envp_is_null(&mut self, support: &mut impl EditorSupport) {
@@ -1020,13 +1034,11 @@ impl<'a> Editor<'a> {
             .stack_store(self.addr_type, argv.0, self.callee_cc, OFFSET);
     }
 
-    pub fn put_get_this_from_callee_cc(&mut self) -> AnyIr {
+    pub fn put_store_this_to_callee_cc(&mut self, this: Value2Ir) {
         const OFFSET: i32 = CallContext::THIS_OFFSET as i32;
-        AnyIr(
-            self.builder
-                .ins()
-                .stack_addr(self.addr_type, self.callee_cc, OFFSET),
-        )
+        self.builder
+            .ins()
+            .stack_store(self.addr_type, this.0, self.callee_cc, OFFSET);
     }
 
     pub fn put_get_argv_from_callee_cc(&mut self) -> ArgvIr {

@@ -105,7 +105,7 @@ pub fn string_prototype_at<X>(
     cc: &mut CallContext,
 ) -> Result<Value, Error> {
     logger::debug!(event = "string_prototype_at");
-    let o = cc.this().clone().into();
+    let o = cc.this();
     require_object_coercible(o)?;
     let s = runtime.value_to_string(o)?;
     let len = s.len() as f64;
@@ -131,7 +131,7 @@ pub fn string_prototype_char_at<X>(
     cc: &mut CallContext,
 ) -> Result<Value, Error> {
     logger::debug!(event = "string_prototype_char_at");
-    let o = cc.this().clone().into();
+    let o = cc.this();
     require_object_coercible(o)?;
     let s = runtime.value_to_string(o)?;
     let pos = cc.arg(0);
@@ -152,7 +152,7 @@ pub fn string_prototype_char_code_at<X>(
     cc: &mut CallContext,
 ) -> Result<Value, Error> {
     logger::debug!(event = "string_prototype_char_code_at");
-    let o = cc.this().clone().into();
+    let o = cc.this();
     require_object_coercible(o)?;
     let s = runtime.value_to_string(o)?;
     let pos = cc.arg(0);
@@ -171,7 +171,7 @@ pub fn string_prototype_code_point_at<X>(
     cc: &mut CallContext,
 ) -> Result<Value, Error> {
     logger::debug!(event = "string_prototype_code_point_at");
-    let o = cc.this().clone().into();
+    let o = cc.this();
     require_object_coercible(o)?;
     let s = runtime.value_to_string(o)?;
     let pos = cc.arg(0);
@@ -200,7 +200,7 @@ pub fn string_prototype_concat<X>(
             Some(r)
         };
     }
-    let o = cc.this().clone().into();
+    let o = cc.this();
     require_object_coercible(o)?;
     let r = runtime.value_to_string(o)?;
     let s = if let Some(s) = s {
@@ -218,7 +218,7 @@ pub fn string_prototype_ends_with<X>(
 ) -> Result<Value, Error> {
     logger::debug!(event = "string_prototype_ends_with");
 
-    let o = cc.this().clone().into();
+    let o = cc.this();
     require_object_coercible(o)?;
     let s = runtime.value_to_string(o)?;
 
@@ -261,7 +261,7 @@ pub fn string_prototype_includes<X>(
 ) -> Result<Value, Error> {
     logger::debug!(event = "string_prototype_includes");
 
-    let o = cc.this().clone().into();
+    let o = cc.this();
     require_object_coercible(o)?;
     let s = runtime.value_to_string(o)?;
 
@@ -286,7 +286,7 @@ pub fn string_prototype_index_of<X>(
 ) -> Result<Value, Error> {
     logger::debug!(event = "string_prototype_index_of");
 
-    let o = cc.this().clone().into();
+    let o = cc.this();
     require_object_coercible(o)?;
     let s = runtime.value_to_string(o)?;
 
@@ -310,7 +310,7 @@ pub fn string_prototype_is_well_formed<X>(
 ) -> Result<Value, Error> {
     logger::debug!(event = "string_prototype_is_well_formed");
 
-    let o = cc.this().clone().into();
+    let o = cc.this();
     require_object_coercible(o)?;
     let s = runtime.value_to_string(o)?;
 
@@ -324,7 +324,7 @@ pub fn string_prototype_last_index_of<X>(
 ) -> Result<Value, Error> {
     logger::debug!(event = "string_prototype_last_index_of");
 
-    let o = cc.this().clone().into();
+    let o = cc.this();
     require_object_coercible(o)?;
     let s = runtime.value_to_string(o)?;
 
@@ -377,7 +377,7 @@ fn string_padding_builtins_impl<X>(
     cc: &mut CallContext,
     placement: PaddingPlacement,
 ) -> Result<Value, Error> {
-    let o = cc.this().clone().into();
+    let o = cc.this();
     require_object_coercible(o)?;
     let s = runtime.value_to_string(o)?;
 
@@ -438,7 +438,7 @@ pub fn string_prototype_repeat<X>(
 ) -> Result<Value, Error> {
     logger::debug!(event = "string_prototype_repeat");
 
-    let o = cc.this().clone().into();
+    let o = cc.this();
     require_object_coercible(o)?;
     let s = runtime.value_to_string(o)?;
 
@@ -468,7 +468,7 @@ pub fn string_prototype_starts_with<X>(
 ) -> Result<Value, Error> {
     logger::debug!(event = "string_prototype_starts_with");
 
-    let o = cc.this().clone().into();
+    let o = cc.this();
     require_object_coercible(o)?;
     let s = runtime.value_to_string(o)?;
 
@@ -511,7 +511,7 @@ pub fn string_prototype_substring<X>(
 ) -> Result<Value, Error> {
     logger::debug!(event = "string_prototype_substring");
 
-    let o = cc.this().clone().into();
+    let o = cc.this();
     require_object_coercible(o)?;
     let s = runtime.value_to_string(o)?;
 
@@ -574,7 +574,7 @@ fn trim_string<X>(
     start: bool,
     end: bool,
 ) -> Result<Value, Error> {
-    let o = cc.this().clone().into();
+    let o = cc.this();
     require_object_coercible(o)?;
     let s = runtime.value_to_string(o)?;
     Ok(Value::String(runtime.trim_string(s, start, end)?))

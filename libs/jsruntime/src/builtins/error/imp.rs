@@ -80,7 +80,7 @@ pub fn error_prototype_to_string<X>(
     cc: &mut CallContext,
 ) -> Result<Value, Error> {
     logger::debug!(event = "error_prototype_to_string");
-    let object = match cc.this().clone().into() {
+    let object = match cc.this() {
         Value2::NONE => unreachable!(),
         this if this.is_object() => this.as_object(),
         _ => return type_error!(),
