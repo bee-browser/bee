@@ -20,17 +20,21 @@ use super::logger;
 pub fn constructor<X>(runtime: &mut Runtime<X>, cc: &mut CallContext) -> Result<Value, Error> {
     logger::debug!(event = "object_constructor");
 
-    match cc.new_target() {
-        Value::Object(new_target) if *new_target != cc.func().unwrap() => Ok(runtime
-            .ordinary_create_from_constructor(*new_target, runtime.builtins.object_prototype)?
+    if cc.new_target().is_object() {
+        let new_target = cc.new_target().as_object();
+        if new_target != cc.func().unwrap() {
+            return Ok(runtime
+                .ordinary_create_from_constructor(new_target, runtime.builtins.object_prototype)?
+                .into());
+        }
+    }
+
+    match cc.arg(0) {
+        Value2::NONE => unreachable!(),
+        Value2::UNDEFINED | Value2::NULL => Ok(runtime
+            .ordinary_object_create(runtime.builtins.object_prototype)
             .into()),
-        _ => match cc.arg(0) {
-            Value2::NONE => unreachable!(),
-            Value2::UNDEFINED | Value2::NULL => Ok(runtime
-                .ordinary_object_create(runtime.builtins.object_prototype)
-                .into()),
-            value => Ok(runtime.value_to_object(value)?.into()),
-        },
+        value => Ok(runtime.value_to_object(value)?.into()),
     }
 }
 

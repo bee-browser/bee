@@ -18,15 +18,16 @@ pub fn constructor<X>(runtime: &mut Runtime<X>, cc: &mut CallContext) -> Result<
     logger::debug!(event = "boolean_constructor");
 
     let value = cc.arg(0).to_boolean();
-    if let Value::Object(new_target) = cc.new_target() {
+    if cc.new_target().is_object() {
+        let new_target = cc.new_target().as_object();
         let proto = runtime
-            .get_prototype_from_constructor(*new_target, runtime.builtins.boolean_prototype)?;
+            .get_prototype_from_constructor(new_target, runtime.builtins.boolean_prototype)?;
         let mut obj = runtime.create_object();
         obj.set_prototype(proto);
         obj.set_boolean(value);
-        Ok(Value::Object(obj))
+        Ok(obj.into())
     } else {
-        Ok(Value::Boolean(value))
+        Ok(value.into())
     }
 }
 

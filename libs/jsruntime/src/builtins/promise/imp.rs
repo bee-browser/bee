@@ -20,11 +20,11 @@ use super::logger;
 pub fn constructor<X>(runtime: &mut Runtime<X>, cc: &mut CallContext) -> Result<Value, Error> {
     logger::debug!(event = "promise_constructor");
 
-    let new_target = if let Value::Object(new_target) = cc.new_target() {
-        *new_target
-    } else {
+    if !cc.new_target().is_object() {
         return runtime_todo!();
-    };
+    }
+
+    let new_target = cc.new_target().as_object();
 
     if !cc.arg(0).is_callable() {
         return type_error!();

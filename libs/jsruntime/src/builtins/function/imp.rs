@@ -133,8 +133,8 @@ impl<X> Runtime<X> {
             let closure = cc.closure();
             let (func, this, mut args) = closure.get_bound_function_params();
             args.extend_from_slice(cc.args());
-            let result = if let Value::Object(new_target) = cc.new_target() {
-                runtime.construct(func, *new_target, cc)
+            let result = if cc.new_target().is_object() {
+                runtime.construct(func, cc.new_target().as_object(), cc)
             } else {
                 runtime.call(cc, func, this, &args)
             };

@@ -76,7 +76,7 @@ pub(crate) extern "C" fn runtime_lazy_compile_normal<X>(
     cc.closure().call_stub = call_stub.into();
     cc.closure().construct_stub = construct_stub.into();
 
-    if matches!(cc.new_target(), Value::Undefined) {
+    if cc.new_target().is_undefined() {
         call_stub(runtime, cc)
     } else {
         construct_stub(runtime, cc)
@@ -123,7 +123,7 @@ pub(crate) extern "C" fn runtime_lazy_compile_ramp<X>(
     cc.closure().call_stub = call_stub.into();
     cc.closure().construct_stub = construct_stub.into();
 
-    if matches!(cc.new_target(), Value::Undefined) {
+    if cc.new_target().is_undefined() {
         call_stub(runtime, cc)
     } else {
         construct_stub(runtime, cc)

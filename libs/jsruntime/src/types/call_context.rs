@@ -30,8 +30,8 @@ pub struct CallContext {
 
     /// The `new` target.
     ///
-    /// `Value::Undefined` or `Value::Object`.
-    new_target: Value,
+    /// `undefined` or `Object`.
+    new_target: Value2,
 
     /// The `this` argument.
     this: Value2,
@@ -79,7 +79,7 @@ impl CallContext {
         Self {
             retv: Value::None,
             envp: std::ptr::null_mut(),
-            new_target: Value::Undefined,
+            new_target: Value2::UNDEFINED,
             this,
             func: None,
             caller: std::ptr::null(),
@@ -99,7 +99,7 @@ impl CallContext {
         Self {
             retv: Value::None,
             envp: coroutine.as_ptr() as *mut std::ffi::c_void,
-            new_target: Value::Undefined,
+            new_target: Value2::UNDEFINED,
             this,
             func: None,
             caller: std::ptr::null(),
@@ -121,7 +121,7 @@ impl CallContext {
         Self {
             retv: Value::None,
             envp: closure.as_ptr() as *mut std::ffi::c_void,
-            new_target: Value::Undefined,
+            new_target: Value2::UNDEFINED,
             this,
             func: Some(func),
             caller: self,
@@ -152,16 +152,13 @@ impl CallContext {
         &self.retv
     }
 
-    pub(crate) fn new_target(&self) -> &Value {
-        debug_assert!(matches!(
-            self.new_target,
-            Value::Undefined | Value::Object(_)
-        ));
-        &self.new_target
+    pub(crate) fn new_target(&self) -> Value2 {
+        debug_assert!(self.new_target.is_undefined() || self.new_target.is_object());
+        self.new_target
     }
 
     pub(crate) fn set_new_target(&mut self, new_target: HandleMut<Object>) {
-        self.new_target = Value::Object(new_target);
+        self.new_target = new_target.into();
     }
 
     pub(crate) fn this(&self) -> Value2 {

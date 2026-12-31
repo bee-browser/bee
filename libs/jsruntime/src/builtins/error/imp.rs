@@ -21,8 +21,8 @@ use super::logger;
 pub fn constructor<X>(runtime: &mut Runtime<X>, cc: &mut CallContext) -> Result<Value, Error> {
     logger::debug!(event = "error_constructor");
 
-    let new_target = if let Value::Object(new_target) = cc.new_target() {
-        *new_target
+    let new_target = if cc.new_target().is_object() {
+        cc.new_target().as_object()
     } else {
         cc.func().unwrap()
     };

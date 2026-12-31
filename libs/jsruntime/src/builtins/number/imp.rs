@@ -24,15 +24,16 @@ pub fn constructor<X>(runtime: &mut Runtime<X>, cc: &mut CallContext) -> Result<
         // TODO(feat): BigInt
         primitive
     };
-    if let Value::Object(new_target) = cc.new_target() {
+    if cc.new_target().is_object() {
+        let new_target = cc.new_target().as_object();
         let proto = runtime
-            .get_prototype_from_constructor(*new_target, runtime.builtins.number_prototype)?;
+            .get_prototype_from_constructor(new_target, runtime.builtins.number_prototype)?;
         let mut obj = runtime.create_object();
         obj.set_prototype(proto);
         obj.set_number(n);
-        Ok(Value::Object(obj))
+        Ok(obj.into())
     } else {
-        Ok(Value::Number(n))
+        Ok(n.into())
     }
 }
 

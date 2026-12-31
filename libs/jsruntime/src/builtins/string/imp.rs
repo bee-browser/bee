@@ -29,9 +29,10 @@ pub fn constructor<X>(runtime: &mut Runtime<X>, cc: &mut CallContext) -> Result<
         // context.args().first().unwrap().is_symbol()
         runtime.value_to_string(cc.arg(0))?
     };
-    if let Value::Object(new_target) = cc.new_target() {
+    if cc.new_target().is_object() {
+        let new_target = cc.new_target().as_object();
         let proto = runtime
-            .get_prototype_from_constructor(*new_target, runtime.builtins.string_prototype)?;
+            .get_prototype_from_constructor(new_target, runtime.builtins.string_prototype)?;
         // TODO(feat): 10.4.3.4 StringCreate
         let mut object = runtime.create_object();
         object.set_prototype(proto);

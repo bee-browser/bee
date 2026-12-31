@@ -1142,7 +1142,11 @@ where
 
     fn process_new_target(&mut self) {
         let new_target = self.editor.new_target();
-        self.operand_stack.push(Operand::Any(new_target, None));
+        // TODO: remove
+        let v = self.emit_create_any();
+        self.editor
+            .put_runtime_value2_to_value(self.support, new_target, v);
+        self.operand_stack.push(Operand::Any(v, None));
     }
 
     fn process_variable_reference(&mut self, symbol: Symbol) {
@@ -1527,12 +1531,16 @@ where
 
         let new_target = if super_call {
             let new_target = self.editor.new_target();
+            // TODO: remove
+            let v = self.emit_create_any();
+            self.editor
+                .put_runtime_value2_to_value(self.support, new_target, v);
             if self.support.is_runtime_assert_enabled() {
-                let is_object = self.editor.put_is_object(new_target);
+                let is_object = self.editor.put_is_object(v);
                 self.editor
                     .put_assert(self.support, is_object, c"[[NewTarget]] must be an object");
             }
-            self.editor.put_load_object(new_target)
+            self.editor.put_load_object(v)
         } else {
             constructor
         };
