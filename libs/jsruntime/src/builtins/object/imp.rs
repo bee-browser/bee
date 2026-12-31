@@ -21,17 +21,15 @@ pub fn constructor<X>(runtime: &mut Runtime<X>, cc: &mut CallContext) -> Result<
     logger::debug!(event = "object_constructor");
 
     match cc.new_target() {
-        Value::Object(new_target) if *new_target != cc.func().unwrap() => Ok(Value::Object(
-            runtime
-                .ordinary_create_from_constructor(*new_target, runtime.builtins.object_prototype)?,
-        )),
-        _ => match cc.args().first() {
-            None | Some(Value::Undefined) | Some(Value::Null) => Ok(Value::Object(
-                runtime.ordinary_object_create(runtime.builtins.object_prototype),
-            )),
-            Some(value) => Ok(Value::Object(
-                runtime.value_to_object(value.clone().into())?,
-            )),
+        Value::Object(new_target) if *new_target != cc.func().unwrap() => Ok(runtime
+            .ordinary_create_from_constructor(*new_target, runtime.builtins.object_prototype)?
+            .into()),
+        _ => match cc.arg(0) {
+            Value2::NONE => unreachable!(),
+            Value2::UNDEFINED | Value2::NULL => Ok(runtime
+                .ordinary_object_create(runtime.builtins.object_prototype)
+                .into()),
+            value => Ok(runtime.value_to_object(value)?.into()),
         },
     }
 }
@@ -40,14 +38,14 @@ pub fn constructor<X>(runtime: &mut Runtime<X>, cc: &mut CallContext) -> Result<
 pub fn object_assign<X>(runtime: &mut Runtime<X>, cc: &mut CallContext) -> Result<Value, Error> {
     logger::debug!(event = "object_assign");
     let target = cc.arg(0);
-    let mut to = runtime.value_to_object(target.clone().into())?;
+    let mut to = runtime.value_to_object(target)?;
     // TODO(feat): `sources` is a rest parameter.
-    for arg in cc.args().iter().skip(1) {
+    for arg in cc.args().iter().skip(1).cloned() {
         match arg {
-            Value::None => unreachable!(),
-            Value::Null | Value::Undefined => continue,
+            Value2::NONE => unreachable!(),
+            Value2::UNDEFINED | Value2::NULL => continue,
             _ => {
-                let from = runtime.value_to_object(arg.clone().into())?;
+                let from = runtime.value_to_object(arg)?;
                 for (key, prop) in from.iter_own_properties() {
                     if prop.is_enumerable() {
                         to.set_value(key, prop.value());
@@ -56,7 +54,7 @@ pub fn object_assign<X>(runtime: &mut Runtime<X>, cc: &mut CallContext) -> Resul
             }
         }
     }
-    Ok(Value::Object(to))
+    Ok(to.into())
 }
 
 //#sec-object.create constructor.function
@@ -64,21 +62,20 @@ pub fn object_create<X>(runtime: &mut Runtime<X>, cc: &mut CallContext) -> Resul
     logger::debug!(event = "object_create");
     let proto = cc.arg(0);
     match proto {
-        Value::None => unreachable!(),
-        Value::Null | Value::Object(_) => (),
+        Value2::NONE => unreachable!(),
+        Value2::NULL => (),
+        _ if proto.is_object() => (),
         _ => return type_error!("Object prototype may only be an Object or null"),
     }
     let mut obj = runtime.create_object();
-    if let Value::Object(proto) = proto {
-        obj.set_prototype(*proto);
+    if proto.is_object() {
+        obj.set_prototype(proto.as_object());
     }
     let properties = cc.arg(1);
     match properties {
-        Value::None => unreachable!(),
-        Value::Undefined => Ok(Value::Object(obj)),
-        _ => Ok(Value::Object(
-            runtime.object_define_properties(obj, properties)?,
-        )),
+        Value2::NONE => unreachable!(),
+        Value2::UNDEFINED => Ok(obj.into()),
+        _ => Ok(runtime.object_define_properties(obj, properties)?.into()),
     }
 }
 
@@ -89,13 +86,11 @@ pub fn object_define_properties<X>(
 ) -> Result<Value, Error> {
     logger::debug!(event = "object_define_properties");
     let obj = match cc.arg(0) {
-        Value::None => unreachable!(),
-        Value::Object(object) => *object,
+        Value2::NONE => unreachable!(),
+        arg if arg.is_object() => arg.as_object(),
         _ => return type_error!("Object.defineProperties called on non-object"),
     };
-    Ok(Value::Object(
-        runtime.object_define_properties(obj, cc.arg(1))?,
-    ))
+    Ok(runtime.object_define_properties(obj, cc.arg(1))?.into())
 }
 
 //#sec-object.defineproperty constructor.function
@@ -105,14 +100,14 @@ pub fn object_define_property<X>(
 ) -> Result<Value, Error> {
     logger::debug!(event = "object_define_property");
     let mut obj = match cc.arg(0) {
-        Value::None => unreachable!(),
-        Value::Object(object) => *object,
+        Value2::NONE => unreachable!(),
+        arg if arg.is_object() => arg.as_object(),
         _ => return type_error!("Object.defineProperty called on non-object"),
     };
-    let key = runtime.value_to_property_key(cc.arg(1).clone().into())?;
-    let prop = runtime.value_to_property(cc.arg(2).clone().into())?;
+    let key = runtime.value_to_property_key(cc.arg(1))?;
+    let prop = runtime.value_to_property(cc.arg(2))?;
     obj.define_own_property(key, prop)?;
-    Ok(Value::Object(obj))
+    Ok(obj.into())
 }
 
 //#sec-object.prototype.hasownproperty prototype.function
@@ -121,7 +116,7 @@ pub fn object_prototype_has_own_property<X>(
     cc: &mut CallContext,
 ) -> Result<Value, Error> {
     logger::debug!(event = "object_prototype_has_own_property");
-    let key = runtime.value_to_property_key(cc.arg(0).clone().into())?;
+    let key = runtime.value_to_property_key(cc.arg(0))?;
     let obj = runtime.value_to_object(cc.this().clone().into())?;
     match obj.get_own_property(&key) {
         Some(_) => Ok(Value::TRUE),
@@ -136,7 +131,8 @@ pub fn object_prototype_is_prototype_of<X>(
 ) -> Result<Value, Error> {
     logger::debug!(event = "object_prototype_is_prototype_of");
     let mut value = match cc.arg(0) {
-        Value::Object(v) => *v,
+        Value2::NONE => unreachable!(),
+        arg if arg.is_object() => arg.as_object(),
         _ => return Ok(Value::FALSE),
     };
     let obj = runtime.value_to_object(cc.this().clone().into())?;
@@ -157,7 +153,7 @@ pub fn object_prototype_property_is_enumerable<X>(
     cc: &mut CallContext,
 ) -> Result<Value, Error> {
     logger::debug!(event = "object_prototype_property_is_enumerable");
-    let key = runtime.value_to_property_key(cc.arg(0).clone().into())?;
+    let key = runtime.value_to_property_key(cc.arg(0))?;
     let obj = runtime.value_to_object(cc.this().clone().into())?;
     match obj.get_own_property(&key) {
         Some(prop) => Ok(Value::Boolean(prop.is_enumerable())),
@@ -214,9 +210,9 @@ impl<X> Runtime<X> {
     fn object_define_properties(
         &mut self,
         mut obj: HandleMut<Object>,
-        properties: &Value,
+        properties: Value2,
     ) -> Result<HandleMut<Object>, Error> {
-        let props = self.value_to_object(properties.clone().into())?;
+        let props = self.value_to_object(properties)?;
         for (key, prop) in props.iter_own_properties() {
             let desc_obj = prop.value();
             if desc_obj != Value2::UNDEFINED && prop.is_enumerable() {

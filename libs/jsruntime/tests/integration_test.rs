@@ -1,7 +1,7 @@
 use assert_matches::assert_matches;
 
 use jsruntime::Runtime;
-use jsruntime::Value;
+use jsruntime::Value2 as Value;
 
 logging::init!();
 
@@ -17,7 +17,7 @@ fn test_multiple_scripts_call_func_in_other_file() {
         ("print(a());", false),
     ];
 
-    let result = evaluate_multiple_programs(SOURCES, vec![Value::from(1.0)]);
+    let result = evaluate_multiple_programs(SOURCES, vec![(1.0).into()]);
     assert_matches!(result, Ok(()));
 }
 
@@ -29,7 +29,7 @@ fn test_multiple_scripts_call_func_in_other_file2() {
         ("print(b());", false),
     ];
 
-    let result = evaluate_multiple_programs(SOURCES, vec![Value::from(1.0)]);
+    let result = evaluate_multiple_programs(SOURCES, vec![(1.0).into()]);
     assert_matches!(result, Ok(()));
 }
 
@@ -41,7 +41,7 @@ fn test_multiple_scripts_call_func_in_other_file3() {
         ("print(b());", false),
     ];
 
-    let result = evaluate_multiple_programs(SOURCES, vec![Value::from(1.0)]);
+    let result = evaluate_multiple_programs(SOURCES, vec![(1.0).into()]);
     assert_matches!(result, Ok(()));
 }
 
@@ -61,14 +61,13 @@ impl Validator {
     fn validate(&self) {
         assert_eq!(self.actual_values.len(), self.expected_values.len());
         for (actual, expected) in self.actual_values.iter().zip(self.expected_values.iter()) {
-            match expected {
-                Value::Object(_) => assert!(matches!(actual, Value::Object(_))),
-                _ => {
-                    // Some cases including `f64::NAN` fail in `assert_eq!()`.
-                    let actual = format!("{actual}");
-                    let expected = format!("{expected}");
-                    assert_eq!(actual, expected);
-                }
+            if expected.is_object() {
+                assert!(actual.is_object());
+            } else {
+                // Some cases including `f64::NAN` fail in `assert_eq!()`.
+                let actual = format!("{actual}");
+                let expected = format!("{expected}");
+                assert_eq!(actual, expected);
             }
         }
     }
@@ -81,7 +80,7 @@ pub fn evaluate_multiple_programs(
     let mut runtime = Runtime::with_extension(Validator::new(expected_values));
     runtime.enable_scope_cleanup_checker();
     runtime.register_host_function("print", |runtime, args| {
-        runtime.extension_mut().actual_values.push(args[0].clone());
+        runtime.extension_mut().actual_values.push(args[0]);
     });
     for (source, module) in sources.iter().cloned() {
         let program_id = if module {

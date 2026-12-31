@@ -22,6 +22,7 @@ use crate::types::Object;
 use crate::types::ObjectFlags;
 use crate::types::String;
 use crate::types::Value;
+use crate::types::Value2;
 
 use super::AnyIr;
 use super::ArgvIr;
@@ -308,18 +309,18 @@ impl<'a> Editor<'a> {
 
     // arguments
 
-    pub fn put_get_argument(&mut self, support: &mut impl EditorSupport, index: u16) -> AnyIr {
-        logger::debug!(event = "put_get_argument", ?index);
+    pub fn put_load_argument(&mut self, support: &mut impl EditorSupport, index: u16) -> Value2Ir {
+        logger::debug!(event = "put_load_argument", ?index);
         if self.runtime_assert_enabled {
             use ir::condcodes::IntCC::UnsignedLessThan;
             let index = self.builder.ins().iconst(ir::types::I16, index as i64);
             let argc = self.argc();
             let cond = BooleanIr(self.builder.ins().icmp(UnsignedLessThan, index, argc));
-            self.put_assert(support, cond, c"put_get_argument: index out of bounds");
+            self.put_assert(support, cond, c"put_load_argument: index out of bounds");
         }
         let argv = self.argv();
-        let offset = Value::SIZE * index as usize;
-        AnyIr(self.builder.ins().iadd_imm_u(argv.0, offset as i64))
+        let offset = Value2::SIZE * index as usize;
+        Value2Ir(self.put_load_i64(argv.0, offset))
     }
 
     // basic block
@@ -355,7 +356,7 @@ impl<'a> Editor<'a> {
         logger::debug!(event = "create_block_with_argv");
         let block = self.builder.create_block();
         for _ in 0..argc {
-            self.builder.append_block_param(block, self.addr_type);
+            self.builder.append_block_param(block, ir::types::I64);
         }
         block
     }
@@ -675,6 +676,45 @@ impl<'a> Editor<'a> {
     pub fn put_load_object(&mut self, any: AnyIr) -> ObjectIr {
         logger::debug!(event = "put_load_object", ?any);
         ObjectIr(self.put_load_addr(any.0, Value::HOLDER_OFFSET))
+    }
+
+    // value
+
+    pub fn put_const_value(&mut self, value: Value2) -> Value2Ir {
+        Value2Ir(
+            self.builder
+                .ins()
+                .iconst(ir::types::I64, value.to_bits() as i64),
+        )
+    }
+
+    pub fn put_boolean_to_value(&mut self, value: BooleanIr) -> Value2Ir {
+        let value = self.builder.ins().uextend(ir::types::I64, value.0);
+        Value2Ir(
+            self.builder
+                .ins()
+                .bor_imm_u(value, Value2::FALSE.to_bits() as i64),
+        )
+    }
+
+    pub fn put_number_to_value(&mut self, value: NumberIr) -> Value2Ir {
+        Value2Ir(value.0)
+    }
+
+    pub fn put_string_to_value(&mut self, value: StringIr) -> Value2Ir {
+        Value2Ir(
+            self.builder
+                .ins()
+                .bor_imm_u(value.0, Value2::TAG_STRING as i64),
+        )
+    }
+
+    pub fn put_object_to_value(&mut self, value: ObjectIr) -> Value2Ir {
+        Value2Ir(
+            self.builder
+                .ins()
+                .bor_imm_u(value.0, Value2::TAG_OBJECT as i64),
+        )
     }
 
     // capture
@@ -1040,18 +1080,17 @@ impl<'a> Editor<'a> {
 
         let slot = self.builder.create_sized_stack_slot(ir::StackSlotData::new(
             ir::StackSlotKind::ExplicitSlot,
-            (Value::SIZE as u32) * (argc as u32),
-            Value::ALIGNMENT.ilog2() as u8,
+            (Value2::SIZE as u32) * (argc as u32),
+            Value2::ALIGNMENT.ilog2() as u8,
         ));
 
         ArgvIr(self.builder.ins().stack_addr(self.addr_type, slot, 0))
     }
 
-    pub fn put_get_arg(&mut self, argv: ArgvIr, index: u16) -> AnyIr {
-        logger::debug!(event = "put_get_arg", ?argv, index);
-        let offset = (Value::SIZE as i64) * (index as i64);
-        let addr = self.builder.ins().iadd_imm_u(argv.0, offset);
-        AnyIr(addr)
+    pub fn put_store_arg(&mut self, arg: Value2Ir, argv: ArgvIr, index: u16) {
+        logger::debug!(event = "put_store_arg", ?arg, ?argv, index);
+        let offset = Value2::SIZE * (index as usize);
+        self.put_store(arg.0, argv.0, offset);
     }
 
     // class element array
@@ -1819,6 +1858,28 @@ impl<'a> Editor<'a> {
         let args = [self.runtime(), value.0];
         let call = self.builder.ins().call(func, &args);
         Value2Ir(self.builder.inst_results(call)[0])
+    }
+
+    // TODO: remove
+    pub fn put_runtime_value2_to_value(
+        &mut self,
+        support: &mut impl EditorSupport,
+        value2: Value2Ir,
+        value: AnyIr,
+    ) {
+        logger::debug!(event = "put_runtime_value2_to_value", ?value2, ?value);
+        if self.runtime_assert_enabled {
+            self.put_assert_non_null(
+                support,
+                value.0,
+                c"value passed to runtime_value2_to_value() must be non-null",
+            );
+        }
+        let func = self
+            .runtime_func_cache
+            .import_runtime_value2_to_value(support, self.builder.func);
+        let args = [self.runtime(), value2.0, value.0];
+        self.builder.ins().call(func, &args);
     }
 
     pub fn put_runtime_to_boolean(

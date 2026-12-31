@@ -83,26 +83,26 @@ impl Value2 {
 
     // Constant values share `TAG_CONST` and are distinguished by payload bits.
     const TAG_CONST: u64 = 0x7ffc_0000_0000_0000;
-    const TAG_STRING: u64 = 0xfffc_0000_0000_0000;
-    const TAG_OBJECT: u64 = 0xfffd_0000_0000_0000;
+    pub const TAG_STRING: u64 = 0xfffc_0000_0000_0000;
+    pub const TAG_OBJECT: u64 = 0xfffd_0000_0000_0000;
 
     const CONST_NONE_PAYLOAD: u64 = 0x0;
     const CONST_UNDEFINED_PAYLOAD: u64 = 0x1;
-    const CONST_NULL_PAYLOAD: u64 = 0x2;
-    const CONST_FALSE_PAYLOAD: u64 = 0x3;
-    const CONST_TRUE_PAYLOAD: u64 = 0x4;
+    const CONST_FALSE_PAYLOAD: u64 = 0x2;
+    const CONST_TRUE_PAYLOAD: u64 = 0x3;
+    const CONST_NULL_PAYLOAD: u64 = 0x4;
 
     const CONST_NONE_BITS: u64 = Self::TAG_CONST | Self::CONST_NONE_PAYLOAD;
     const CONST_UNDEFINED_BITS: u64 = Self::TAG_CONST | Self::CONST_UNDEFINED_PAYLOAD;
-    const CONST_NULL_BITS: u64 = Self::TAG_CONST | Self::CONST_NULL_PAYLOAD;
     const CONST_FALSE_BITS: u64 = Self::TAG_CONST | Self::CONST_FALSE_PAYLOAD;
     const CONST_TRUE_BITS: u64 = Self::TAG_CONST | Self::CONST_TRUE_PAYLOAD;
+    const CONST_NULL_BITS: u64 = Self::TAG_CONST | Self::CONST_NULL_PAYLOAD;
 
     pub const NONE: Self = Self(Self::CONST_NONE_BITS);
     pub const UNDEFINED: Self = Self(Self::CONST_UNDEFINED_BITS);
-    pub const NULL: Self = Self(Self::CONST_NULL_BITS);
     pub const FALSE: Self = Self(Self::CONST_FALSE_BITS);
     pub const TRUE: Self = Self(Self::CONST_TRUE_BITS);
+    pub const NULL: Self = Self(Self::CONST_NULL_BITS);
     pub const NAN: Self = Self(Self::CANONICAL_NAN_BITS);
     pub const INFINITY: Self = Self(Self::INFINITY_BITS);
 

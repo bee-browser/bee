@@ -79,7 +79,7 @@ impl<X> Runtime<X> {
                 Value::UNDEFINED
             }
         };
-        let args = [object.into(), result.into(), error.into()];
+        let args = [object.into(), result, error];
         let mut cc = CallContext::new_for_promise(coroutine, this.into(), &args);
         let lambda = Lambda::from(coroutine.closure.lambda);
         let status = lambda(self, &mut cc);

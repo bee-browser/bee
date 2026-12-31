@@ -27,7 +27,7 @@ pub fn constructor<X>(runtime: &mut Runtime<X>, cc: &mut CallContext) -> Result<
     } else {
         // TODO(feat): context.new_target().is_some() &&
         // context.args().first().unwrap().is_symbol()
-        runtime.value_to_string(cc.arg(0).clone().into())?
+        runtime.value_to_string(cc.arg(0))?
     };
     if let Value::Object(new_target) = cc.new_target() {
         let proto = runtime
@@ -54,7 +54,7 @@ pub fn string_from_char_code<X>(
 ) -> Result<Value, Error> {
     logger::debug!(event = "string_from_char_code");
     let mut utf16 = vec![];
-    for arg in cc.args().iter() {
+    for arg in cc.args().iter().cloned() {
         let code_unit = crate::types::number::to_uint16(arg)?;
         utf16.push(code_unit);
     }
@@ -70,7 +70,7 @@ pub fn string_from_code_point<X>(
     logger::debug!(event = "string_from_code_point");
     let mut buf = [0; 2];
     let mut utf16 = vec![];
-    for arg in cc.args().iter() {
+    for arg in cc.args().iter().cloned() {
         let num = crate::types::number::to_number(arg)?;
         if num.is_infinite() || num.is_nan() || num.fract() != 0.0 {
             return range_error!();
@@ -109,7 +109,7 @@ pub fn string_prototype_at<X>(
     require_object_coercible(o)?;
     let s = runtime.value_to_string(o)?;
     let len = s.len() as f64;
-    let index = cc.arg(0).clone().into();
+    let index = cc.arg(0);
     let relative_index = runtime.value_to_integer_or_infinity(index)?;
     let k = if relative_index >= 0.0 {
         relative_index
@@ -134,7 +134,7 @@ pub fn string_prototype_char_at<X>(
     let o = cc.this().clone().into();
     require_object_coercible(o)?;
     let s = runtime.value_to_string(o)?;
-    let pos = cc.arg(0).clone().into();
+    let pos = cc.arg(0);
     let position = runtime.value_to_integer_or_infinity(pos)?;
     let size = s.len() as f64;
     if position < 0.0 || position >= size {
@@ -155,7 +155,7 @@ pub fn string_prototype_char_code_at<X>(
     let o = cc.this().clone().into();
     require_object_coercible(o)?;
     let s = runtime.value_to_string(o)?;
-    let pos = cc.arg(0).clone().into();
+    let pos = cc.arg(0);
     let position = runtime.value_to_integer_or_infinity(pos)?;
     let size = s.len() as f64;
     if position < 0.0 || position >= size {
@@ -174,7 +174,7 @@ pub fn string_prototype_code_point_at<X>(
     let o = cc.this().clone().into();
     require_object_coercible(o)?;
     let s = runtime.value_to_string(o)?;
-    let pos = cc.arg(0).clone().into();
+    let pos = cc.arg(0);
     let position = runtime.value_to_integer_or_infinity(pos)?;
     let size = s.len() as f64;
     if position < 0.0 || position >= size {
@@ -192,8 +192,8 @@ pub fn string_prototype_concat<X>(
     logger::debug!(event = "string_prototype_concat");
     let mut s = None;
     // TODO(refactor): process in the reverse order
-    for arg in cc.args().iter().rev() {
-        let r = runtime.value_to_string(arg.clone().into())?;
+    for arg in cc.args().iter().rev().cloned() {
+        let r = runtime.value_to_string(arg)?;
         s = if let Some(s) = s {
             Some(runtime.concat_strings(r, s))
         } else {
@@ -222,16 +222,14 @@ pub fn string_prototype_ends_with<X>(
     require_object_coercible(o)?;
     let s = runtime.value_to_string(o)?;
 
-    let args = cc.args();
-
-    let search_str = args.first().unwrap_or(&Value::Undefined).clone().into();
+    let search_str = cc.arg(0);
     // TODO(feat): RegExp
     let search_str = runtime.value_to_string(search_str)?;
 
     let len = s.len() as f64;
 
-    let pos = if let Some(end_position) = args.get(1) {
-        runtime.value_to_integer_or_infinity(end_position.clone().into())?
+    let pos = if let Some(end_position) = cc.args().get(1).cloned() {
+        runtime.value_to_integer_or_infinity(end_position)?
     } else {
         len
     };
@@ -267,11 +265,11 @@ pub fn string_prototype_includes<X>(
     require_object_coercible(o)?;
     let s = runtime.value_to_string(o)?;
 
-    let search_str = cc.arg(0).clone().into();
+    let search_str = cc.arg(0);
     // TODO(feat): RegExp
     let search_str = runtime.value_to_string(search_str)?;
 
-    let position = cc.arg(1).clone().into();
+    let position = cc.arg(1);
     let pos = runtime.value_to_integer_or_infinity(position)?;
 
     let len = s.len() as f64;
@@ -292,10 +290,10 @@ pub fn string_prototype_index_of<X>(
     require_object_coercible(o)?;
     let s = runtime.value_to_string(o)?;
 
-    let search_str = cc.arg(0).clone().into();
+    let search_str = cc.arg(0);
     let search_str = runtime.value_to_string(search_str)?;
 
-    let position = cc.arg(1).clone().into();
+    let position = cc.arg(1);
     let pos = runtime.value_to_integer_or_infinity(position)?;
 
     let len = s.len() as f64;
@@ -330,10 +328,10 @@ pub fn string_prototype_last_index_of<X>(
     require_object_coercible(o)?;
     let s = runtime.value_to_string(o)?;
 
-    let search_str = cc.arg(0).clone().into();
+    let search_str = cc.arg(0);
     let search_str = runtime.value_to_string(search_str)?;
 
-    let position = cc.arg(1).clone().into();
+    let position = cc.arg(1);
     let num_pos = runtime.value_to_number(position)?;
     let pos = if num_pos.is_nan() {
         f64::INFINITY
@@ -383,7 +381,7 @@ fn string_padding_builtins_impl<X>(
     require_object_coercible(o)?;
     let s = runtime.value_to_string(o)?;
 
-    let max_length = cc.arg(0).clone().into();
+    let max_length = cc.arg(0);
     let int_max_length = runtime.value_to_length(max_length)?;
 
     let string_length = s.len() as u64;
@@ -395,7 +393,7 @@ fn string_padding_builtins_impl<X>(
         return runtime_todo!();
     }
 
-    let fill_string = cc.arg(1).clone().into();
+    let fill_string = cc.arg(1);
     let fill_string = match fill_string {
         Value2::UNDEFINED => SPACE,
         _ => runtime.value_to_string(fill_string)?,
@@ -444,7 +442,7 @@ pub fn string_prototype_repeat<X>(
     require_object_coercible(o)?;
     let s = runtime.value_to_string(o)?;
 
-    let count = cc.arg(0).clone().into();
+    let count = cc.arg(0);
     let n = runtime.value_to_integer_or_infinity(count)?;
 
     if n < 0.0 || n.is_infinite() {
@@ -474,16 +472,14 @@ pub fn string_prototype_starts_with<X>(
     require_object_coercible(o)?;
     let s = runtime.value_to_string(o)?;
 
-    let args = cc.args();
-
-    let search_str = args.first().unwrap_or(&Value::Undefined).clone().into();
+    let search_str = cc.arg(0);
     // TODO(feat): RegExp
     let search_str = runtime.value_to_string(search_str)?;
 
     let len = s.len();
 
-    let pos = if let Some(position) = args.get(1) {
-        runtime.value_to_integer_or_infinity(position.clone().into())?
+    let pos = if let Some(position) = cc.args().get(1).cloned() {
+        runtime.value_to_integer_or_infinity(position)?
     } else {
         0.0
     };
@@ -519,15 +515,13 @@ pub fn string_prototype_substring<X>(
     require_object_coercible(o)?;
     let s = runtime.value_to_string(o)?;
 
-    let args = cc.args();
-
     let len = s.len() as f64;
 
-    let start = cc.arg(0).clone().into();
+    let start = cc.arg(0);
     let int_start = runtime.value_to_integer_or_infinity(start)?;
 
-    let int_end = if let Some(end) = args.get(1) {
-        runtime.value_to_integer_or_infinity(end.clone().into())?
+    let int_end = if let Some(end) = cc.args().get(1).cloned() {
+        runtime.value_to_integer_or_infinity(end)?
     } else {
         len
     };
@@ -598,7 +592,7 @@ impl<X> Runtime<X> {
     pub(crate) fn create_string_object(
         &mut self,
         this: Option<&Value>,
-        args: &[Value],
+        args: &[Value2],
         new: bool,
     ) -> Result<Value, Error> {
         logger::debug!(event = "create_string_object", ?this, ?args, new);
@@ -606,7 +600,7 @@ impl<X> Runtime<X> {
             Some(v) => {
                 // TODO: a. If NewTarget is undefined and value is a Symbol,
                 // return SymbolDescriptiveString(value).
-                self.value_to_string(v.clone().into())?
+                self.value_to_string(*v)?
             }
             None => EMPTY,
         };

@@ -404,3 +404,9 @@ functions:
       - name: value
         type: '&Value'
     ret: Value2
+  - name: value2_to_value
+    args:
+      - name: value2
+        type: 'Value2'
+      - name: value
+        type: '&mut Value'

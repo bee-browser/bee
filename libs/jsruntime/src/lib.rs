@@ -160,7 +160,7 @@ impl<X> Runtime<X> {
 
     pub fn register_host_function<F, R>(&mut self, name: &str, host_fn: F)
     where
-        F: Fn(&mut Self, &[Value]) -> R + Send + Sync + 'static,
+        F: Fn(&mut Self, &[Value2]) -> R + Send + Sync + 'static,
         R: Clone + ReturnValue,
     {
         let symbol = self.symbol_registry.intern_str(name);
@@ -279,7 +279,7 @@ impl<X> Runtime<X> {
         caller: &CallContext,
         callable: HandleMut<Object>,
         this: &Value,
-        args: &[Value],
+        args: &[Value2],
     ) -> Result<Value2, Value2> {
         logger::debug!(event = "call", ?callable, ?this, ?args);
         let closure = callable.closure();
@@ -302,9 +302,8 @@ impl<X> Runtime<X> {
         module: bool,
     ) -> Result<Value2, Value2> {
         logger::debug!(event = "call_entry_lambda", ?lambda_id, ?lambda, module);
-        let args: [_; 0] = [];
         let mut cc = CallContext::new_for_entry(
-            &args,
+            &[],
             if module {
                 Value::Undefined
             } else {

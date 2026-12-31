@@ -37,17 +37,16 @@ pub fn function_prototype_apply<X>(runtime: &mut Runtime<X>, cc: &mut CallContex
     logger::debug!(event = "function_prototype_apply");
     let func = catch!(runtime.this_func(cc.this()); runtime, cc);
     let this = cc.arg(0);
-    let result = match cc.arg(1).clone().into() {
+    let result = match cc.arg(1) {
         Value2::NONE => unreachable!(),
         Value2::UNDEFINED | Value2::NULL => {
             // TODO: PrepareForTailCall()
-            runtime.call(cc, func, this, &[])
+            runtime.call(cc, func, &this.into(), &[])
         }
         args => {
             let args = catch!(runtime.create_vec_from_array_like(args); runtime, cc);
-            let args: Vec<Value> = args.into_iter().map(Value::from).collect();
             // TODO: PrepareForTailCall()
-            runtime.call(cc, func, this, &args)
+            runtime.call(cc, func, &this.into(), &args)
         }
     };
     cc.handle_result(result)
@@ -66,7 +65,7 @@ pub fn function_prototype_bind<X>(
     } else {
         &[]
     };
-    let bound_func = runtime.bound_function_create(target, this, args)?;
+    let bound_func = runtime.bound_function_create(target, &this.into(), args)?;
     let length = match target.get_own_property(&Symbol::LENGTH.into()) {
         Some(prop) => {
             let target_length = runtime.value_to_length(prop.value())?;
@@ -100,7 +99,7 @@ pub fn function_prototype_call<X>(runtime: &mut Runtime<X>, cc: &mut CallContext
         &[]
     };
     // TODO: PrepareForTailCall()
-    let result = runtime.call(cc, func, this, args);
+    let result = runtime.call(cc, func, &this.into(), args);
     cc.handle_result(result)
 }
 
@@ -127,7 +126,7 @@ impl<X> Runtime<X> {
         &mut self,
         func: HandleMut<Object>,
         this: &Value,
-        args: &[Value],
+        args: &[Value2],
     ) -> Result<HandleMut<Object>, Error> {
         extern "C" fn bound_function<X>(runtime: &mut Runtime<X>, cc: &mut CallContext) -> Status {
             let closure = cc.closure();
@@ -159,8 +158,8 @@ impl<X> Runtime<X> {
         capture.escape();
         closure.put_capture(1, capture);
 
-        for (i, arg) in args.iter().enumerate() {
-            let mut arg = arg.clone();
+        for (i, arg) in args.iter().cloned().enumerate() {
+            let mut arg = arg.into();
             let mut capture = self.create_capture(&mut arg as *mut Value);
             capture.escape();
             closure.put_capture(2 + i, capture);
@@ -180,7 +179,7 @@ impl<X> Runtime<X> {
 }
 
 impl Closure {
-    fn get_bound_function_params(&self) -> (HandleMut<Object>, &Value, Vec<Value>) {
+    fn get_bound_function_params(&self) -> (HandleMut<Object>, &Value, Vec<Value2>) {
         let captures = self.captures();
         debug_assert!(captures.len() >= 2);
         let func = match captures.first().expect("[[BoundTargetFunction]]").value() {
@@ -188,9 +187,9 @@ impl Closure {
             _ => unreachable!(),
         };
         let this = captures.get(1).expect("[[BoundThis]]").value();
-        let args: Vec<Value> = captures[2..]
+        let args: Vec<Value2> = captures[2..]
             .iter()
-            .map(|capture| capture.value().clone())
+            .map(|capture| capture.value().clone().into())
             .collect();
         (func, this, args)
     }

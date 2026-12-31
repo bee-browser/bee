@@ -40,21 +40,21 @@ pub fn eval<X>(_runtime: &mut Runtime<X>, _cc: &mut CallContext) -> Result<Value
 
 //#sec-isfinite-number global.function
 pub fn is_finite<X>(runtime: &mut Runtime<X>, cc: &mut CallContext) -> Result<Value, Error> {
-    let number = cc.arg(0).clone().into();
+    let number = cc.arg(0);
     let num = runtime.value_to_number(number)?;
     Ok(Value::Boolean(num.is_finite()))
 }
 
 //#sec-isnan-number global.function
 pub fn is_nan<X>(runtime: &mut Runtime<X>, cc: &mut CallContext) -> Result<Value, Error> {
-    let number = cc.arg(0).clone().into();
+    let number = cc.arg(0);
     let num = runtime.value_to_number(number)?;
     Ok(Value::Boolean(num.is_nan()))
 }
 
 //#sec-parsefloat-string global.function
 pub fn parse_float<X>(runtime: &mut Runtime<X>, cc: &mut CallContext) -> Result<Value, Error> {
-    let string = cc.arg(0).clone().into();
+    let string = cc.arg(0);
     let input_string = runtime.value_to_string(string)?;
     let trimmed_string = runtime.trim_string(input_string, true, false)?;
     // TODO: 11.1.6 Static Semantics: ParseText ( sourceText, goalSymbol )
@@ -70,10 +70,10 @@ pub fn parse_float<X>(runtime: &mut Runtime<X>, cc: &mut CallContext) -> Result<
 //#sec-parseint-string-radix global.function
 pub fn parse_int<X>(runtime: &mut Runtime<X>, cc: &mut CallContext) -> Result<Value, Error> {
     // TODO: impl
-    let string = cc.arg(0).clone().into();
+    let string = cc.arg(0);
     let input_string = runtime.value_to_string(string)?;
     let s = runtime.trim_string(input_string, true, false)?;
-    let radix = cc.arg(1).clone().into();
+    let radix = cc.arg(1);
     let radix = runtime.value_to_number(radix)?;
     let radix = if radix.is_finite() { radix as i32 } else { 10 };
     if !(2..=36).contains(&radix) {

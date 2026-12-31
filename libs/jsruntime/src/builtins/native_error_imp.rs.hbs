@@ -37,7 +37,7 @@ pub fn constructor<X>(runtime: &mut Runtime<X>, cc: &mut CallContext) -> Result<
 
     object.set_error();
 
-    let message = cc.arg(0).clone().into();
+    let message = cc.arg(0);
     if message != Value2::UNDEFINED {
         let msg = runtime.value_to_string(message)?;
         // TODO: error handling
@@ -48,7 +48,7 @@ pub fn constructor<X>(runtime: &mut Runtime<X>, cc: &mut CallContext) -> Result<
         debug_assert!(matches!(result, Ok(true)));
     }
 
-    let options = Value2::from(cc.arg(1).clone());
+    let options = cc.arg(1);
     if options.is_object() {
         let options = options.as_object();
         let key = Symbol::CAUSE.into();

@@ -55,7 +55,7 @@ fn evaluate(
         // TODO
     }
     runtime.register_host_function("print", |runtime, args| {
-        runtime.extension_mut().actual_values.push(args[0].clone().into());
+        runtime.extension_mut().actual_values.push(args[0]);
     });
     let program_id = if module {
         runtime.parse_module(src).unwrap()

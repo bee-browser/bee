@@ -32,14 +32,14 @@ pub fn constructor<X>(runtime: &mut Runtime<X>, cc: &mut CallContext) -> Result<
 
     object.set_error();
 
-    let message = cc.arg(0).clone().into();
+    let message = cc.arg(0);
     if message != Value2::UNDEFINED {
         let msg = runtime.value_to_string(message)?;
         // TODO: error handling
         let _ = object.define_own_property(Symbol::MESSAGE.into(), Property::data_wxc(msg.into()));
     }
 
-    let options = Value2::from(cc.arg(1).clone());
+    let options = cc.arg(1);
     if options.is_object() {
         let options = options.as_object();
         let key = Symbol::CAUSE.into();
@@ -55,10 +55,7 @@ pub fn constructor<X>(runtime: &mut Runtime<X>, cc: &mut CallContext) -> Result<
 //#sec-error.iserror constructor.function
 pub fn error_is_error<X>(_runtime: &mut Runtime<X>, cc: &mut CallContext) -> Result<Value, Error> {
     logger::debug!(event = "error_is_error");
-    match cc.args().first() {
-        Some(Value::Object(value)) => Ok(Value::Boolean(value.is_error())),
-        _ => Ok(Value::Boolean(false)),
-    }
+    Ok((cc.arg(0).is_object() && cc.arg(0).as_object().is_error()).into())
 }
 
 //#sec-error.prototype.message prototype.property

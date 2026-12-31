@@ -26,10 +26,11 @@ pub fn constructor<X>(runtime: &mut Runtime<X>, cc: &mut CallContext) -> Result<
         return runtime_todo!();
     };
 
-    let executor = match cc.arg(0) {
-        Value::Object(executor) if executor.is_callable() => *executor,
-        _ => return type_error!(),
-    };
+    if !cc.arg(0).is_callable() {
+        return type_error!();
+    }
+
+    let executor = cc.arg(0).as_object();
 
     let mut object =
         runtime.ordinary_create_from_constructor(new_target, runtime.builtins.promise_prototype)?;
@@ -44,7 +45,7 @@ pub fn constructor<X>(runtime: &mut Runtime<X>, cc: &mut CallContext) -> Result<
         cc,
         executor,
         &Value::Undefined,
-        &[Value::Object(resolve), Value::Object(reject)],
+        &[resolve.into(), reject.into()],
     );
     if let Err(value) = result {
         runtime.emit_promise_rejected(object, value);
@@ -54,13 +55,13 @@ pub fn constructor<X>(runtime: &mut Runtime<X>, cc: &mut CallContext) -> Result<
 }
 
 extern "C" fn promise_coroutine<X>(_runtime: &mut Runtime<X>, cc: &mut CallContext) -> Status {
-    let value = cc.args().get(1).unwrap();
+    let value = cc.args().get(1).cloned().unwrap();
     if value.is_valid() {
-        cc.returns(value.clone())
+        cc.returns(value.into())
     } else {
-        let error = cc.args().get(2).unwrap();
+        let error = cc.args().get(2).cloned().unwrap();
         debug_assert!(error.is_valid());
-        cc.throws(error.clone())
+        cc.throws(error.into())
     }
 }
 
@@ -109,7 +110,7 @@ fn promise_resolve_sync<X>(runtime: &mut Runtime<X>, cc: &mut CallContext) -> Re
     };
     debug_assert!(runtime.is_promise_object(promise));
 
-    let resolution: Value2 = cc.arg(0).clone().into();
+    let resolution: Value2 = cc.arg(0);
     // TODO: the 'then' property
     if resolution.is_object() && resolution.as_object() == promise {
         type_error!()
@@ -135,7 +136,7 @@ extern "C" fn promise_reject<X>(runtime: &mut Runtime<X>, cc: &mut CallContext) 
     };
     debug_assert!(runtime.is_promise_object(promise));
 
-    let error = cc.arg(0).clone().into();
+    let error = cc.arg(0);
     runtime.emit_promise_rejected(promise, error);
     cc.returns(Value::Undefined)
 }

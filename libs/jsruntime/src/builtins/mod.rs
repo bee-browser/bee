@@ -361,7 +361,7 @@ impl<X> Runtime<X> {
             Value2::TRUE => Ok(self.create_boolean_object(true)),
             _ if value.is_string() => {
                 // TODO(refactor): rewrite using `new String(value)`
-                match self.create_string_object(None, &[value.into()], true)? {
+                match self.create_string_object(None, &[value], true)? {
                     Value::Object(object) => Ok(object),
                     _ => unreachable!(),
                 }

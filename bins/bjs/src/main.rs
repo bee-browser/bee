@@ -12,7 +12,7 @@ use itertools::Itertools;
 
 use jsruntime::LambdaId;
 use jsruntime::Runtime;
-use jsruntime::Value;
+use jsruntime::Value2 as Value;
 
 #[derive(clap::Parser)]
 struct CommandLine {
@@ -236,14 +236,10 @@ fn print(_runtime: &mut Runtime<Context>, args: &[Value]) {
 
 fn print_prototype_chain(_runtime: &mut Runtime<Context>, args: &[Value]) {
     debug_assert_eq!(args.len(), 2);
-    let label = match args[0] {
-        Value::String(s) => s,
-        _ => panic!(),
-    };
-    let object = match args[1] {
-        Value::Object(o) => o,
-        _ => panic!(),
-    };
+    debug_assert!(args[0].is_string());
+    debug_assert!(args[1].is_object());
+    let label = args[0].as_string();
+    let object = args[1].as_object();
     print!("{label}: {object}");
     let mut prototype = object.prototype();
     while let Some(object) = prototype {

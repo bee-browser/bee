@@ -20,7 +20,7 @@ pub fn constructor<X>(runtime: &mut Runtime<X>, cc: &mut CallContext) -> Result<
     let n = if cc.args().is_empty() {
         0.0
     } else {
-        let primitive = runtime.value_to_numeric(cc.arg(0).clone().into())?;
+        let primitive = runtime.value_to_numeric(cc.arg(0))?;
         // TODO(feat): BigInt
         primitive
     };
@@ -43,7 +43,7 @@ pub fn number_prototype_to_string<X>(
 ) -> Result<Value, Error> {
     logger::debug!(event = "number_prototype_to_string");
     let _x = this_number_value(cc.this())?;
-    let radix = cc.arg(0).clone().into();
+    let radix = cc.arg(0);
     let radix_mv = if radix == Value2::UNDEFINED {
         10
     } else {

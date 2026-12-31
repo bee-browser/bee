@@ -2,7 +2,7 @@ use std::time::Duration;
 use std::time::Instant;
 
 use jsruntime::Runtime;
-use jsruntime::Value;
+use jsruntime::Value2 as Value;
 
 use crate::driver::Error;
 use crate::driver::TestCase;

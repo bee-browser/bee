@@ -6,6 +6,7 @@ use crate::types::Closure;
 use crate::types::Coroutine;
 use crate::types::Object;
 use crate::types::Value;
+use crate::types::Value2;
 
 use super::ReturnValue;
 use super::Status;
@@ -56,7 +57,7 @@ pub struct CallContext {
 
     /// A pointer to the arguments.
     // TODO(feat): arguments object
-    argv: *const Value,
+    argv: *const Value2,
 }
 
 impl CallContext {
@@ -74,7 +75,7 @@ impl CallContext {
     pub const ARGC_MAX_OFFSET: usize = std::mem::offset_of!(Self, argc_max);
     pub const ARGV_OFFSET: usize = std::mem::offset_of!(Self, argv);
 
-    pub(crate) fn new_for_entry(args: &[Value], this: Value) -> Self {
+    pub(crate) fn new_for_entry(args: &[Value2], this: Value) -> Self {
         Self {
             retv: Value::None,
             envp: std::ptr::null_mut(),
@@ -93,7 +94,7 @@ impl CallContext {
     pub(crate) fn new_for_promise(
         coroutine: HandleMut<Coroutine>,
         this: Value,
-        args: &[Value],
+        args: &[Value2],
     ) -> Self {
         Self {
             retv: Value::None,
@@ -115,7 +116,7 @@ impl CallContext {
         func: HandleMut<Object>,
         closure: HandleMut<Closure>,
         this: &Value,
-        args: &[Value],
+        args: &[Value2],
     ) -> Self {
         Self {
             retv: Value::None,
@@ -207,11 +208,11 @@ impl CallContext {
         }
     }
 
-    pub(crate) fn arg(&self, nth: usize) -> &Value {
-        self.args().get(nth).unwrap_or(&Value::Undefined)
+    pub(crate) fn arg(&self, nth: usize) -> Value2 {
+        self.args().get(nth).cloned().unwrap_or(Value2::UNDEFINED)
     }
 
-    pub(crate) fn args(&self) -> &[Value] {
+    pub(crate) fn args(&self) -> &[Value2] {
         // SAFETY: `argv` is always non-null and a valid pointer to an array of `Value`s.
         unsafe {
             debug_assert!(!self.argv.is_null());

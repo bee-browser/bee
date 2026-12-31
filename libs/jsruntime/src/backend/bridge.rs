@@ -1091,3 +1091,13 @@ pub(crate) extern "C" fn runtime_value_to_value2<X>(
     logger::debug!("runtime_value_to_value2");
     value.clone().into()
 }
+
+// TODO: remove
+pub(crate) extern "C" fn runtime_value2_to_value<X>(
+    _runtime: &mut Runtime<X>,
+    value2: Value2,
+    value: &mut Value,
+) {
+    logger::debug!("runtime_value2_to_value");
+    *value = value2.into();
+}
