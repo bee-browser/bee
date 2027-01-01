@@ -367,11 +367,11 @@ pub(crate) extern "C" fn runtime_to_object<X>(
     logger::debug!(event = "runtime_to_object", ?value);
     match runtime.value_to_object(value) {
         Ok(object) => {
-            *retv = Value::Object(object);
+            *retv = object.into();
             Status::Normal
         }
         Err(err) => {
-            *retv = runtime.create_exception(err);
+            *retv = runtime.create_exception(err).into();
             Status::Exception
         }
     }
@@ -508,11 +508,11 @@ pub(crate) extern "C" fn runtime_instanceof<X>(
     debug_assert!(target.is_valid());
     match runtime.instanceof(value, target) {
         Ok(result) => {
-            *retv = Value::Boolean(result);
+            *retv = result.into();
             Status::Normal
         }
         Err(err) => {
-            *retv = runtime.create_exception(err);
+            *retv = runtime.create_exception(err).into();
             Status::Exception
         }
     }
@@ -573,11 +573,13 @@ pub(crate) extern "C" fn runtime_create_promise<X>(
     runtime: &mut Runtime<X>,
     coroutine: *mut Coroutine,
 ) -> HandleMut<Promise> {
+    logger::debug!(event = "runtime_create_promise", ?coroutine);
     let coroutine = HandleMut::from_ptr(coroutine).expect("coroutine must be a non-null pointer");
     runtime.create_promise(coroutine)
 }
 
 pub(crate) extern "C" fn runtime_resume<X>(runtime: &mut Runtime<X>, promise: *mut Object) {
+    logger::debug!(event = "runtime_resume", ?promise);
     let promise = HandleMut::from_ptr(promise).unwrap();
     debug_assert!(runtime.is_promise_object(promise));
     runtime.process_promise(promise, Value2::NONE, Value2::NONE);
@@ -640,7 +642,7 @@ pub(crate) extern "C" fn runtime_get_value_by_symbol<X>(
             Status::Normal
         }
         None if strict => {
-            *retv = Value::Object(runtime.create_reference_error(None));
+            *retv = runtime.create_reference_error(None).into();
             Status::Exception
         }
         None => {
@@ -668,7 +670,7 @@ pub(crate) extern "C" fn runtime_get_value_by_number<X>(
             Status::Normal
         }
         None if strict => {
-            *retv = Value::Object(runtime.create_reference_error(None));
+            *retv = runtime.create_reference_error(None).into();
             Status::Exception
         }
         None => {
@@ -689,7 +691,7 @@ pub(crate) extern "C" fn runtime_get_value_by_value<X>(
     let key = match runtime.make_property_key(key) {
         Ok(key) => key,
         Err(err) => {
-            *retv = runtime.create_exception(err);
+            *retv = runtime.create_exception(err).into();
             return Status::Exception;
         }
     };
@@ -700,7 +702,7 @@ pub(crate) extern "C" fn runtime_get_value_by_value<X>(
             Status::Normal
         }
         None if strict => {
-            *retv = Value::Object(runtime.create_reference_error(None));
+            *retv = runtime.create_reference_error(None).into();
             Status::Exception
         }
         None => {
@@ -749,7 +751,7 @@ pub(crate) extern "C" fn runtime_set_value_by_value<X>(
     let key = match runtime.make_property_key(key) {
         Ok(key) => key,
         Err(err) => {
-            *retv = runtime.create_exception(err);
+            *retv = runtime.create_exception(err).into();
             return Status::Exception;
         }
     };
@@ -792,7 +794,7 @@ pub(crate) extern "C" fn runtime_create_data_property_by_symbol<X>(
             Status::Normal
         }
         Err(err) => {
-            *retv = runtime.create_exception(err);
+            *retv = runtime.create_exception(err).into();
             Status::Exception
         }
     }
@@ -819,7 +821,7 @@ pub(crate) extern "C" fn runtime_create_data_property_by_number<X>(
             Status::Normal
         }
         Err(err) => {
-            *retv = runtime.create_exception(err);
+            *retv = runtime.create_exception(err).into();
             Status::Exception
         }
     }
@@ -839,7 +841,7 @@ pub(crate) extern "C" fn runtime_create_data_property_by_value<X>(
     let key = match runtime.make_property_key(key) {
         Ok(key) => key,
         Err(err) => {
-            *retv = runtime.create_exception(err);
+            *retv = runtime.create_exception(err).into();
             return Status::Exception;
         }
     };
@@ -850,7 +852,7 @@ pub(crate) extern "C" fn runtime_create_data_property_by_value<X>(
             Status::Normal
         }
         Err(err) => {
-            *retv = runtime.create_exception(err);
+            *retv = runtime.create_exception(err).into();
             Status::Exception
         }
     }
@@ -872,7 +874,7 @@ pub(crate) extern "C" fn runtime_copy_data_properties<X>(
             Status::Normal
         }
         Err(err) => {
-            *retv = runtime.create_exception(err);
+            *retv = runtime.create_exception(err).into();
             Status::Exception
         }
     }
@@ -894,7 +896,7 @@ pub(crate) extern "C" fn runtime_push_value<X>(
             Status::Normal
         }
         Err(err) => {
-            *retv = runtime.create_exception(err);
+            *retv = runtime.create_exception(err).into();
             Status::Exception
         }
     }
@@ -942,7 +944,7 @@ pub(crate) extern "C" fn runtime_initialize_instance_elements<X>(
 ) -> Status {
     logger::debug!(event = "runtime_initialize_instance_elements");
     let status = runtime.initialize_instance_elements(cc, this, constructor);
-    *retv = cc.retv().clone();
+    *retv = cc.retv().into();
     status
 }
 
@@ -1091,7 +1093,7 @@ pub(crate) extern "C" fn runtime_print_message<X>(
 }
 
 pub(crate) extern "C" fn runtime_launch_debugger<X>(runtime: &mut Runtime<X>) {
-    logger::debug!("runtime_launch_debugger");
+    logger::debug!(event = "runtime_launch_debugger");
     if let Some(monitor) = runtime.monitor.as_mut() {
         monitor.on_launch_debugger();
     }
@@ -1102,7 +1104,7 @@ pub(crate) extern "C" fn runtime_value_to_value2<X>(
     _runtime: &mut Runtime<X>,
     value: &Value,
 ) -> Value2 {
-    logger::debug!("runtime_value_to_value2");
+    logger::debug!(event = "runtime_value_to_value2", ?value);
     value.clone().into()
 }
 
@@ -1112,6 +1114,6 @@ pub(crate) extern "C" fn runtime_value2_to_value<X>(
     value2: Value2,
     value: &mut Value,
 ) {
-    logger::debug!("runtime_value2_to_value");
+    logger::debug!(event = "runtime_value2_to_value", ?value2);
     *value = value2.into();
 }

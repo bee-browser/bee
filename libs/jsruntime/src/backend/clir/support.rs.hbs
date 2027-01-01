@@ -6,6 +6,7 @@
 use std::cell::OnceCell;
 
 use cranelift::codegen::ir;
+use cranelift::codegen::isa;
 use cranelift_jit::JITBuilder;
 use cranelift_module::FuncId;
 use cranelift_module::Linkage;
@@ -105,6 +106,7 @@ pub fn declare_functions(module: &mut impl Module) -> RuntimeFunctionIds {
 }
 
 pub trait EditorSupport {
+    fn isa(&self) -> &dyn isa::TargetIsa;
     // TODO(feat): if cfg!(feature = "libm")
     fn import_fmod(&mut self, func: &mut ir::Function) -> ir::FuncRef;
     // TODO(feat): if cfg!(feature = "libm")
@@ -115,6 +117,10 @@ pub trait EditorSupport {
 }
 
 impl<X> EditorSupport for compiler::Session<'_, X> {
+    fn isa(&self) -> &dyn isa::TargetIsa {
+        self.code_registry.isa()
+    }
+
     fn import_fmod(&mut self, func: &mut ir::Function) -> ir::FuncRef {
         self.code_registry.import_fmod(func)
     }
@@ -131,6 +137,10 @@ impl<X> EditorSupport for compiler::Session<'_, X> {
 }
 
 impl<X> EditorSupport for crate::backend::clir::CodeRegistry<X> {
+    fn isa(&self) -> &dyn isa::TargetIsa {
+        self.module.as_ref().unwrap().isa()
+    }
+
     fn import_fmod(&mut self, func: &mut ir::Function) -> ir::FuncRef {
         self.module.as_mut().unwrap().declare_func_in_func(self.runtime_func_ids.fmod, func)
     }

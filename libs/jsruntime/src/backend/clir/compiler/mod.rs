@@ -423,8 +423,8 @@ where
 
         self.editor.switch_to_block(body_block);
 
-        let retv = self.editor.retv();
-        self.editor.put_store_undefined_to_any(retv);
+        let undefined = self.editor.put_const_value(Value2::UNDEFINED);
+        self.editor.put_store_retv(undefined);
 
         self.control_flow_stack
             .push_function_flow(entry_block, body_block, exit_block);
@@ -852,8 +852,12 @@ where
     fn process_exception(&mut self) {
         // TODO: Should we check status_ at runtime?
         let exception = self.editor.exception();
+        // TODO: remove
+        let v = self.emit_create_any();
+        self.editor
+            .put_runtime_value2_to_value(self.support, exception, v);
         // TODO(perf): compile-time evaluation
-        self.operand_stack.push(Operand::Any(exception, None));
+        self.operand_stack.push(Operand::Any(v, None));
     }
 
     fn process_class_start(&mut self, name: Symbol, num_elements: u16) {
@@ -1481,10 +1485,13 @@ where
         };
         self.editor.put_store_this_to_callee_cc(this);
 
-        let retv = self.emit_create_any();
-        let status = self
+        let (status, v) = self
             .editor
-            .put_call(object, closure, CallContextFlags::empty(), retv);
+            .put_call(object, closure, CallContextFlags::empty());
+        // TODO: remove
+        let retv = self.emit_create_any();
+        self.editor
+            .put_runtime_value2_to_value(self.support, v, retv);
         self.emit_check_status_for_exception(status, retv);
 
         // TODO(pref): compile-time evaluation
@@ -1496,7 +1503,7 @@ where
             PropertyOwner::Undefined => self.editor.put_const_value(Value2::UNDEFINED),
             PropertyOwner::Null => self.editor.put_const_value(Value2::NULL),
             PropertyOwner::Boolean(value) => self.editor.put_boolean_to_value(value),
-            PropertyOwner::Number(value) => self.editor.put_number_to_value(value),
+            PropertyOwner::Number(value) => self.editor.put_number_to_value(self.support, value),
             PropertyOwner::String(value) => self.editor.put_string_to_value(value),
             PropertyOwner::Object(value) => self.editor.put_object_to_value(value),
             PropertyOwner::Any(value) => {
@@ -3155,7 +3162,7 @@ where
         if n > 0 {
             debug_assert_eq!(n, 1);
             let (operand, ..) = self.dereference();
-            self.store_operand_to_retv(&operand);
+            self.store_operand_to_retv(operand);
         }
 
         self.editor.put_store_status(Status::NORMAL);
@@ -3450,7 +3457,7 @@ where
 
     fn process_throw(&mut self) {
         let (operand, ..) = self.dereference();
-        self.store_operand_to_retv(&operand);
+        self.store_operand_to_retv(operand);
 
         self.editor.put_store_status(Status::EXCEPTION);
         self.editor.put_store_flow_selector(FlowSelector::THROW);
@@ -3915,19 +3922,15 @@ where
 
     // retv
 
-    fn store_operand_to_retv(&mut self, operand: &Operand) {
+    fn store_operand_to_retv(&mut self, operand: Operand) {
         logger::debug!(event = "store_operand_to_retv", ?operand);
-        let retv = self.editor.retv();
-        match operand {
-            Operand::String(value, _) => self.editor.put_store_string_to_any(*value, retv),
-            Operand::Any(value, _) => self.editor.put_store_any_to_any(*value, retv),
-            _ => self.emit_store_operand_to_any(operand, retv),
-        }
+        let v = self.emit_operand_to_value2(operand);
+        self.editor.put_store_retv(v);
     }
 
     fn store_any_to_retv(&mut self, any: AnyIr) {
-        let retv = self.editor.retv();
-        self.editor.put_store_any_to_any(any, retv);
+        let retv = self.editor.put_runtime_value_to_value2(self.support, any);
+        self.editor.put_store_retv(retv);
     }
 
     // stack allocation
@@ -3953,11 +3956,12 @@ where
     }
 
     fn emit_operand_to_value2(&mut self, operand: Operand) -> Value2Ir {
+        logger::debug!(event = "emit_operand_to_value2", ?operand);
         match operand {
             Operand::Undefined => self.editor.put_const_value(Value2::UNDEFINED),
             Operand::Null => self.editor.put_const_value(Value2::NULL),
             Operand::Boolean(value, _) => self.editor.put_boolean_to_value(value),
-            Operand::Number(value, _) => self.editor.put_number_to_value(value),
+            Operand::Number(value, _) => self.editor.put_number_to_value(self.support, value),
             Operand::String(value, _) => self.editor.put_string_to_value(value),
             Operand::Object(value) => self.editor.put_object_to_value(value),
             Operand::Any(value, _) => self.editor.put_runtime_value_to_value2(self.support, value),

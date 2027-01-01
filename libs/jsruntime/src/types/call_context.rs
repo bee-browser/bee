@@ -5,8 +5,7 @@ use jsgc::HandleMut;
 use crate::types::Closure;
 use crate::types::Coroutine;
 use crate::types::Object;
-use crate::types::Value;
-use crate::types::Value2;
+use crate::types::Value2 as Value;
 
 use super::ReturnValue;
 use super::Status;
@@ -31,10 +30,10 @@ pub struct CallContext {
     /// The `new` target.
     ///
     /// `undefined` or `Object`.
-    new_target: Value2,
+    new_target: Value,
 
     /// The `this` argument.
-    this: Value2,
+    this: Value,
 
     /// The active function object.
     #[allow(unused)]
@@ -57,7 +56,7 @@ pub struct CallContext {
 
     /// A pointer to the arguments.
     // TODO(feat): arguments object
-    argv: *const Value2,
+    argv: *const Value,
 }
 
 impl CallContext {
@@ -75,11 +74,11 @@ impl CallContext {
     pub const ARGC_MAX_OFFSET: usize = std::mem::offset_of!(Self, argc_max);
     pub const ARGV_OFFSET: usize = std::mem::offset_of!(Self, argv);
 
-    pub(crate) fn new_for_entry(args: &[Value2], this: Value2) -> Self {
+    pub(crate) fn new_for_entry(args: &[Value], this: Value) -> Self {
         Self {
-            retv: Value::None,
+            retv: Value::NONE,
             envp: std::ptr::null_mut(),
-            new_target: Value2::UNDEFINED,
+            new_target: Value::UNDEFINED,
             this,
             func: None,
             caller: std::ptr::null(),
@@ -93,13 +92,13 @@ impl CallContext {
 
     pub(crate) fn new_for_promise(
         coroutine: HandleMut<Coroutine>,
-        this: Value2,
-        args: &[Value2],
+        this: Value,
+        args: &[Value],
     ) -> Self {
         Self {
-            retv: Value::None,
+            retv: Value::NONE,
             envp: coroutine.as_ptr() as *mut std::ffi::c_void,
-            new_target: Value2::UNDEFINED,
+            new_target: Value::UNDEFINED,
             this,
             func: None,
             caller: std::ptr::null(),
@@ -115,13 +114,13 @@ impl CallContext {
         &self,
         func: HandleMut<Object>,
         closure: HandleMut<Closure>,
-        this: Value2,
-        args: &[Value2],
+        this: Value,
+        args: &[Value],
     ) -> Self {
         Self {
-            retv: Value::None,
+            retv: Value::NONE,
             envp: closure.as_ptr() as *mut std::ffi::c_void,
-            new_target: Value2::UNDEFINED,
+            new_target: Value::UNDEFINED,
             this,
             func: Some(func),
             caller: self,
@@ -144,15 +143,16 @@ impl CallContext {
     }
 
     pub(crate) fn handle_result<T: ReturnValue>(&mut self, result: T) -> Status {
-        self.retv = result.value().into();
+        self.retv = result.value();
         result.status()
     }
 
-    pub(crate) fn retv(&self) -> &Value {
-        &self.retv
+    pub(crate) fn retv(&self) -> Value {
+        debug_assert!(self.retv.is_valid());
+        self.retv
     }
 
-    pub(crate) fn new_target(&self) -> Value2 {
+    pub(crate) fn new_target(&self) -> Value {
         debug_assert!(self.new_target.is_undefined() || self.new_target.is_object());
         self.new_target
     }
@@ -161,11 +161,11 @@ impl CallContext {
         self.new_target = new_target.into();
     }
 
-    pub(crate) fn this(&self) -> Value2 {
+    pub(crate) fn this(&self) -> Value {
         self.this
     }
 
-    pub(crate) fn set_this(&mut self, this: Value2) {
+    pub(crate) fn set_this(&mut self, this: Value) {
         self.this = this;
     }
 
@@ -205,11 +205,11 @@ impl CallContext {
         }
     }
 
-    pub(crate) fn arg(&self, nth: usize) -> Value2 {
-        self.args().get(nth).cloned().unwrap_or(Value2::UNDEFINED)
+    pub(crate) fn arg(&self, nth: usize) -> Value {
+        self.args().get(nth).cloned().unwrap_or(Value::UNDEFINED)
     }
 
-    pub(crate) fn args(&self) -> &[Value2] {
+    pub(crate) fn args(&self) -> &[Value] {
         // SAFETY: `argv` is always non-null and a valid pointer to an array of `Value`s.
         unsafe {
             debug_assert!(!self.argv.is_null());

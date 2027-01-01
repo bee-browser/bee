@@ -83,7 +83,7 @@ impl<X> Runtime<X> {
         let mut cc = CallContext::new_for_promise(coroutine, this, &args);
         let lambda = Lambda::from(coroutine.closure.lambda);
         let status = lambda(self, &mut cc);
-        (status, cc.retv().clone().into())
+        (status, cc.retv())
     }
 
     pub fn emit_promise_resolved(&mut self, object: HandleMut<Object>, result: Value) {
@@ -189,7 +189,7 @@ mod tests {
         let mut runtime = BasicRuntime::new();
 
         extern "C" fn dummy(_: &mut BasicRuntime, cc: &mut CallContext) -> Status {
-            cc.returns(Value::NONE.into())
+            cc.returns(Value::NONE)
         }
 
         macro_rules! resolved {

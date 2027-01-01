@@ -12,8 +12,7 @@ use crate::types::CallContext;
 use crate::types::Closure;
 use crate::types::Object;
 use crate::types::Status;
-use crate::types::Value;
-use crate::types::Value2;
+use crate::types::Value2 as Value;
 
 use super::logger;
 
@@ -38,8 +37,8 @@ pub fn function_prototype_apply<X>(runtime: &mut Runtime<X>, cc: &mut CallContex
     let func = catch!(runtime.this_func(cc.this()); runtime, cc);
     let this = cc.arg(0);
     let result = match cc.arg(1) {
-        Value2::NONE => unreachable!(),
-        Value2::UNDEFINED | Value2::NULL => {
+        Value::NONE => unreachable!(),
+        Value::UNDEFINED | Value::NULL => {
             // TODO: PrepareForTailCall()
             runtime.call(cc, func, this, &[])
         }
@@ -81,11 +80,11 @@ pub fn function_prototype_bind<X>(
     runtime.set_function_length(bound_func, length as u16);
     let target_name = target
         .get_value(&Symbol::NAME.into())
-        .unwrap_or(Value2::UNDEFINED);
+        .unwrap_or(Value::UNDEFINED);
     if target_name.is_string() {
         runtime.set_function_name(bound_func, target_name.as_string());
     }
-    Ok(Value::Object(bound_func))
+    Ok(bound_func.into())
 }
 
 //#sec-function.prototype.call prototype.function { "no_adapter": true }
@@ -113,7 +112,7 @@ pub fn function_prototype_to_string<X>(
 }
 
 impl<X> Runtime<X> {
-    fn this_func(&mut self, this: Value2) -> Result<HandleMut<Object>, Error> {
+    fn this_func(&mut self, this: Value) -> Result<HandleMut<Object>, Error> {
         debug_assert!(this.is_valid());
         if this.is_callable() {
             Ok(this.as_object())
@@ -126,8 +125,8 @@ impl<X> Runtime<X> {
     fn bound_function_create(
         &mut self,
         func: HandleMut<Object>,
-        this: Value2,
-        args: &[Value2],
+        this: Value,
+        args: &[Value],
     ) -> Result<HandleMut<Object>, Error> {
         extern "C" fn bound_function<X>(runtime: &mut Runtime<X>, cc: &mut CallContext) -> Status {
             let closure = cc.closure();
@@ -150,18 +149,23 @@ impl<X> Runtime<X> {
         let num_captures = 2 + args.len() as u16;
         let mut closure = self.create_closure(bound_function::<X>, LambdaId::HOST, num_captures);
 
-        let mut capture = self.create_capture(&mut Value::Object(func) as *mut Value);
-        capture.escape();
-        closure.put_capture(0, capture);
+        {
+            let mut func = crate::Value::from(func);
+            let mut capture = self.create_capture(&mut func as *mut crate::Value);
+            capture.escape();
+            closure.put_capture(0, capture);
+        }
 
-        let mut this = this.into();
-        let mut capture = self.create_capture(&mut this as *mut Value);
-        capture.escape();
-        closure.put_capture(1, capture);
+        {
+            let mut this = crate::Value::from(this);
+            let mut capture = self.create_capture(&mut this as *mut crate::Value);
+            capture.escape();
+            closure.put_capture(1, capture);
+        }
 
         for (i, arg) in args.iter().cloned().enumerate() {
-            let mut arg = arg.into();
-            let mut capture = self.create_capture(&mut arg as *mut Value);
+            let mut arg = crate::Value::from(arg);
+            let mut capture = self.create_capture(&mut arg as *mut crate::Value);
             capture.escape();
             closure.put_capture(2 + i, capture);
         }
@@ -180,20 +184,24 @@ impl<X> Runtime<X> {
 }
 
 impl Closure {
-    fn get_bound_function_params(&self) -> (HandleMut<Object>, Value2, Vec<Value2>) {
+    fn get_bound_function_params(&self) -> (HandleMut<Object>, Value, Vec<Value>) {
         let captures = self.captures();
         debug_assert!(captures.len() >= 2);
-        let func = match captures.first().expect("[[BoundTargetFunction]]").value() {
-            Value::Object(v) => *v,
-            _ => unreachable!(),
-        };
-        let this = captures
+        let func: Value = captures
+            .first()
+            .expect("[[BoundTargetFunction]]")
+            .value()
+            .clone()
+            .into();
+        debug_assert!(func.is_object());
+        let func = func.as_object();
+        let this: Value = captures
             .get(1)
             .expect("[[BoundThis]]")
             .value()
             .clone()
             .into();
-        let args: Vec<Value2> = captures[2..]
+        let args: Vec<Value> = captures[2..]
             .iter()
             .map(|capture| capture.value().clone().into())
             .collect();

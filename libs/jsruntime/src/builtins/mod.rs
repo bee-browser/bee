@@ -28,8 +28,7 @@ use crate::types::Lambda;
 use crate::types::Object;
 use crate::types::Property;
 use crate::types::String;
-use crate::types::Value;
-use crate::types::Value2;
+use crate::types::Value2 as Value;
 
 logging::define_logger! {}
 
@@ -266,7 +265,7 @@ impl<X> Runtime<X> {
     }
 
     // #sec-tonumeric
-    pub(crate) fn value_to_numeric(&mut self, value: Value2) -> Result<f64, Error> {
+    pub(crate) fn value_to_numeric(&mut self, value: Value) -> Result<f64, Error> {
         logger::debug!(event = "runtime.value_to_numeric", ?value);
         // TODO(feat): ToPrimitive(value, NUMBER)
         // TODO(feat): BigInt
@@ -275,14 +274,14 @@ impl<X> Runtime<X> {
 
     // #sec-tonumber
     // TODO: code clone, see backend::bridge::runtime_to_numeric
-    fn value_to_number(&mut self, value: Value2) -> Result<f64, Error> {
+    fn value_to_number(&mut self, value: Value) -> Result<f64, Error> {
         logger::debug!(event = "runtime.value_to_number", ?value);
         match value {
-            Value2::NONE => unreachable!("Value::NONE"),
-            Value2::UNDEFINED => Ok(f64::NAN),
-            Value2::NULL => Ok(0.0),
-            Value2::TRUE => Ok(1.0),
-            Value2::FALSE => Ok(0.0),
+            Value::NONE => unreachable!("Value::NONE"),
+            Value::UNDEFINED => Ok(f64::NAN),
+            Value::NULL => Ok(0.0),
+            Value::TRUE => Ok(1.0),
+            Value::FALSE => Ok(0.0),
             _ if value.is_string() => runtime_todo!(),
             // TODO(feat): 7.1.1 ToPrimitive()
             _ if value.is_object() => Ok(f64::NAN),
@@ -294,7 +293,7 @@ impl<X> Runtime<X> {
     }
 
     // #sec-tointegerorinfinity
-    fn value_to_integer_or_infinity(&mut self, value: Value2) -> Result<f64, Error> {
+    fn value_to_integer_or_infinity(&mut self, value: Value) -> Result<f64, Error> {
         logger::debug!(event = "runtime.value_to_integer_or_infinity", ?value);
         let number = self.value_to_number(value)?;
         if number.is_nan() || number == 0.0 || number == -0.0 {
@@ -307,7 +306,7 @@ impl<X> Runtime<X> {
     }
 
     // #sec-tolength
-    fn value_to_length(&mut self, value: Value2) -> Result<u64, Error> {
+    fn value_to_length(&mut self, value: Value) -> Result<u64, Error> {
         logger::debug!(event = "runtime.value_to_length", ?value);
         let len = self.value_to_integer_or_infinity(value)?;
         if len < 0.0 {
@@ -324,14 +323,14 @@ impl<X> Runtime<X> {
 
     // #sec-tostring
     // TODO: code clone, see backend::bridge::runtime_to_string
-    pub(crate) fn value_to_string(&mut self, value: Value2) -> Result<Handle<String>, Error> {
+    pub(crate) fn value_to_string(&mut self, value: Value) -> Result<Handle<String>, Error> {
         logger::debug!(event = "runtime.value_to_string", ?value);
         match value {
-            Value2::NONE => unreachable!("Value::None"),
-            Value2::UNDEFINED => Ok(const_string_handle!("undefined")),
-            Value2::NULL => Ok(const_string_handle!("null")),
-            Value2::TRUE => Ok(const_string_handle!("true")),
-            Value2::FALSE => Ok(const_string_handle!("false")),
+            Value::NONE => unreachable!("Value::None"),
+            Value::UNDEFINED => Ok(const_string_handle!("undefined")),
+            Value::NULL => Ok(const_string_handle!("null")),
+            Value::TRUE => Ok(const_string_handle!("true")),
+            Value::FALSE => Ok(const_string_handle!("false")),
             _ if value.is_string() => Ok(value.as_string()),
             // TODO(feat): Value::Symbol(_) => type_error!(),
             _ if value.is_object() => self.object_to_string(value.as_object()),
@@ -352,19 +351,18 @@ impl<X> Runtime<X> {
     }
 
     // #sec-toobject
-    pub(crate) fn value_to_object(&mut self, value: Value2) -> Result<HandleMut<Object>, Error> {
+    pub(crate) fn value_to_object(&mut self, value: Value) -> Result<HandleMut<Object>, Error> {
         logger::debug!(event = "value_to_object", ?value);
         match value {
-            Value2::NONE => unreachable!("Value::NONE"),
-            Value2::UNDEFINED | Value2::NULL => type_error!(),
-            Value2::FALSE => Ok(self.create_boolean_object(false)),
-            Value2::TRUE => Ok(self.create_boolean_object(true)),
+            Value::NONE => unreachable!("Value::NONE"),
+            Value::UNDEFINED | Value::NULL => type_error!(),
+            Value::FALSE => Ok(self.create_boolean_object(false)),
+            Value::TRUE => Ok(self.create_boolean_object(true)),
             _ if value.is_string() => {
                 // TODO(refactor): rewrite using `new String(value)`
-                match self.create_string_object(None, &[value], true)? {
-                    Value::Object(object) => Ok(object),
-                    _ => unreachable!(),
-                }
+                let object = self.create_string_object(None, &[value], true)?;
+                debug_assert!(!object.is_object());
+                Ok(object.as_object())
             }
             _ if value.is_object() => Ok(value.as_object()),
             _ => {
@@ -418,16 +416,16 @@ impl<X> Runtime<X> {
         logger::debug!(event = "runtime.length_of_array_like", ?obj);
         let value = obj
             .get_value(&Symbol::LENGTH.into())
-            .unwrap_or(Value2::UNDEFINED);
+            .unwrap_or(Value::UNDEFINED);
         Ok(self.value_to_length(value)? as f64)
     }
 
     //#sec-createlistfromarraylike
-    fn create_vec_from_array_like(&mut self, obj: Value2) -> Result<Vec<Value2>, Error> {
+    fn create_vec_from_array_like(&mut self, obj: Value) -> Result<Vec<Value>, Error> {
         logger::debug!(event = "runtime.create_vec_from_array_like", ?obj);
         // TODO(feat): validElementTypes
         let obj = match obj {
-            Value2::NONE => unreachable!(),
+            Value::NONE => unreachable!(),
             _ if obj.is_object() => obj.as_object(),
             _ => return type_error!(),
         };
@@ -435,7 +433,7 @@ impl<X> Runtime<X> {
         let mut values = Vec::with_capacity(len as usize);
         let mut index = 0.0;
         while index < len {
-            let next = obj.get_value(&index.into()).unwrap_or(Value2::UNDEFINED);
+            let next = obj.get_value(&index.into()).unwrap_or(Value::UNDEFINED);
             // TODO(feat): validElementTypes
             values.push(next);
             index += 1.0;
@@ -445,10 +443,10 @@ impl<X> Runtime<X> {
 }
 
 // #sec-requireobjectcoercible
-fn require_object_coercible(value: Value2) -> Result<(), Error> {
+fn require_object_coercible(value: Value) -> Result<(), Error> {
     match value {
-        Value2::NONE => unreachable!(),
-        Value2::UNDEFINED | Value2::NULL => type_error!(),
+        Value::NONE => unreachable!(),
+        Value::UNDEFINED | Value::NULL => type_error!(),
         _ => Ok(()),
     }
 }
@@ -458,5 +456,5 @@ struct BuiltinFunctionParams<'a, X> {
     #[allow(unused)]
     name: Handle<String>,
     length: u16,
-    slots: &'a [Value2],
+    slots: &'a [Value],
 }

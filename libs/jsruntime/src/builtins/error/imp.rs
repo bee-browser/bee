@@ -12,8 +12,7 @@ use crate::types::CallContext;
 use crate::types::Object;
 use crate::types::Property;
 use crate::types::String;
-use crate::types::Value;
-use crate::types::Value2;
+use crate::types::Value2 as Value;
 
 use super::logger;
 
@@ -33,7 +32,7 @@ pub fn constructor<X>(runtime: &mut Runtime<X>, cc: &mut CallContext) -> Result<
     object.set_error();
 
     let message = cc.arg(0);
-    if message != Value2::UNDEFINED {
+    if message != Value::UNDEFINED {
         let msg = runtime.value_to_string(message)?;
         // TODO: error handling
         let _ = object.define_own_property(Symbol::MESSAGE.into(), Property::data_wxc(msg.into()));
@@ -49,7 +48,7 @@ pub fn constructor<X>(runtime: &mut Runtime<X>, cc: &mut CallContext) -> Result<
         }
     }
 
-    Ok(Value::Object(object))
+    Ok(object.into())
 }
 
 //#sec-error.iserror constructor.function
@@ -81,18 +80,18 @@ pub fn error_prototype_to_string<X>(
 ) -> Result<Value, Error> {
     logger::debug!(event = "error_prototype_to_string");
     let object = match cc.this() {
-        Value2::NONE => unreachable!(),
+        Value::NONE => unreachable!(),
         this if this.is_object() => this.as_object(),
         _ => return type_error!(),
     };
 
     let name = match object.get_value(&Symbol::NAME.into()) {
-        None | Some(Value2::UNDEFINED) => NAME,
+        None | Some(Value::UNDEFINED) => NAME,
         Some(value) => runtime.value_to_string(value)?,
     };
 
     let message = match object.get_value(&Symbol::MESSAGE.into()) {
-        None | Some(Value2::UNDEFINED) => crate::types::string::EMPTY,
+        None | Some(Value::UNDEFINED) => crate::types::string::EMPTY,
         Some(value) => runtime.value_to_string(value)?,
     };
 
@@ -105,7 +104,7 @@ pub fn error_prototype_to_string<X>(
         runtime.concat_strings(name, result)
     };
 
-    Ok(Value::String(result))
+    Ok(result.into())
 }
 
 const NAME: Handle<String> = const_string_handle!(jsparser::symbol::builtin::names::ERROR);

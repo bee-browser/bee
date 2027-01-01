@@ -370,6 +370,12 @@ impl From<f64> for Value2 {
     }
 }
 
+impl From<u16> for Value2 {
+    fn from(value: u16) -> Self {
+        Self::from(value as f64)
+    }
+}
+
 impl From<i32> for Value2 {
     fn from(value: i32) -> Self {
         Self::from(value as f64)

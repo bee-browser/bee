@@ -8,8 +8,7 @@ use crate::Error;
 use crate::Runtime;
 use crate::types::CallContext;
 use crate::types::Object;
-use crate::types::Value;
-use crate::types::Value2;
+use crate::types::Value2 as Value;
 
 use super::logger;
 
@@ -39,18 +38,18 @@ pub fn boolean_prototype_to_string<X>(
     logger::debug!(event = "boolean_prototype_to_string");
     let value = this_boolean_value(cc.this())?;
     if value {
-        Ok(Value::String(const_string_handle!("true")))
+        Ok(const_string_handle!("true").into())
     } else {
-        Ok(Value::String(const_string_handle!("false")))
+        Ok(const_string_handle!("false").into())
     }
 }
 
-fn this_boolean_value(value: Value2) -> Result<bool, Error> {
+fn this_boolean_value(value: Value) -> Result<bool, Error> {
     debug_assert!(value.is_valid());
-    if value == Value2::FALSE {
+    if value == Value::FALSE {
         return Ok(false);
     }
-    if value == Value2::TRUE {
+    if value == Value::TRUE {
         return Ok(true);
     }
     if value.is_object() {

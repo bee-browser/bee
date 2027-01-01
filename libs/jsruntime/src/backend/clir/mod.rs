@@ -109,6 +109,10 @@ impl<X> CodeRegistry<X> {
         }
     }
 
+    fn isa(&self) -> &dyn isa::TargetIsa {
+        self.module.as_ref().unwrap().isa()
+    }
+
     fn target_config(&self) -> isa::TargetFrontendConfig {
         self.module.as_ref().unwrap().target_config()
     }

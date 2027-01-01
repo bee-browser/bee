@@ -285,7 +285,7 @@ impl<X> Runtime<X> {
         let closure = callable.closure();
         let mut callee = caller.new_child(callable, closure, this, args);
         let status = self.call_in(&mut callee);
-        Value2::from(callee.retv().clone()).into_result(status)
+        callee.retv().into_result(status)
     }
 
     fn call_in(&mut self, cc: &mut CallContext) -> Status {
@@ -311,7 +311,7 @@ impl<X> Runtime<X> {
             },
         );
         let status = lambda(self, &mut cc);
-        Value2::from(cc.retv().clone()).into_result(status)
+        cc.retv().into_result(status)
     }
 
     fn create_string(&mut self, value: &[u16]) -> Handle<String> {
@@ -691,7 +691,7 @@ impl<X> Runtime<X> {
                 let status = self.initialize_instance_elements(cc, object, constructor);
                 if !matches!(status, Status::Normal) {
                     debug_assert!(matches!(status, Status::Exception));
-                    return Err(cc.retv().clone().into());
+                    return Err(cc.retv());
                 }
             }
 
@@ -705,12 +705,12 @@ impl<X> Runtime<X> {
         let status = stub(self, cc);
         if !matches!(status, Status::Normal) {
             debug_assert!(matches!(status, Status::Exception));
-            return Err(cc.retv().clone().into());
+            return Err(cc.retv());
         }
 
         debug_assert!(matches!(status, Status::Normal));
-        if matches!(cc.retv(), Value::Object(_)) {
-            return Ok(cc.retv().clone().into());
+        if cc.retv().is_object() {
+            return Ok(cc.retv());
         }
 
         if is_base_class {
@@ -718,7 +718,7 @@ impl<X> Runtime<X> {
             return Ok(this);
         }
 
-        if !matches!(cc.retv(), Value::Undefined) {
+        if !cc.retv().is_undefined() {
             return Err(type_error!(self).into());
         }
 
@@ -750,7 +750,7 @@ impl<X> Runtime<X> {
             let value = match field.initializer {
                 Some(initializer) => match self.call(cc, initializer, this.into(), &[]) {
                     Ok(value) => value,
-                    Err(value) => return cc.throws(value.into()),
+                    Err(value) => return cc.throws(value),
                 },
                 None => Value2::UNDEFINED,
             };
@@ -759,7 +759,7 @@ impl<X> Runtime<X> {
                 return cc.throws(self.create_exception(err));
             }
         }
-        cc.returns(Value::Undefined)
+        cc.returns(Value2::UNDEFINED)
     }
 
     // #sec-instanceofoperator

@@ -5,8 +5,7 @@ use jsparser::Symbol;
 use crate::Error;
 use crate::Runtime;
 use crate::types::CallContext;
-use crate::types::Value;
-use crate::types::Value2;
+use crate::types::Value2 as Value;
 use crate::types::object::Property;
 
 //#sec-globalthis global.property
@@ -17,19 +16,19 @@ pub fn global_global_this<X>(runtime: &mut Runtime<X>) {
 
 //#sec-value-properties-of-the-global-object-infinity global.property
 pub fn global_infinity<X>(runtime: &mut Runtime<X>) {
-    let prop = Property::data_xxx(Value2::INFINITY);
+    let prop = Property::data_xxx(Value::INFINITY);
     runtime.define_global_property(Symbol::INFINITY, prop);
 }
 
 //#sec-value-properties-of-the-global-object-nan global.property
 pub fn global_nan<X>(runtime: &mut Runtime<X>) {
-    let prop = Property::data_xxx(Value2::NAN);
+    let prop = Property::data_xxx(Value::NAN);
     runtime.define_global_property(Symbol::NAN, prop);
 }
 
 //#sec-undefined global.property
 pub fn global_undefined<X>(runtime: &mut Runtime<X>) {
-    let prop = Property::data_xxx(Value2::UNDEFINED);
+    let prop = Property::data_xxx(Value::UNDEFINED);
     runtime.define_global_property(Symbol::KEYWORD_UNDEFINED, prop);
 }
 
@@ -42,14 +41,14 @@ pub fn eval<X>(_runtime: &mut Runtime<X>, _cc: &mut CallContext) -> Result<Value
 pub fn is_finite<X>(runtime: &mut Runtime<X>, cc: &mut CallContext) -> Result<Value, Error> {
     let number = cc.arg(0);
     let num = runtime.value_to_number(number)?;
-    Ok(Value::Boolean(num.is_finite()))
+    Ok(num.is_finite().into())
 }
 
 //#sec-isnan-number global.function
 pub fn is_nan<X>(runtime: &mut Runtime<X>, cc: &mut CallContext) -> Result<Value, Error> {
     let number = cc.arg(0);
     let num = runtime.value_to_number(number)?;
-    Ok(Value::Boolean(num.is_nan()))
+    Ok(num.is_nan().into())
 }
 
 //#sec-parsefloat-string global.function
@@ -62,7 +61,7 @@ pub fn parse_float<X>(runtime: &mut Runtime<X>, cc: &mut CallContext) -> Result<
         .map(|r| r.unwrap_or(char::REPLACEMENT_CHARACTER))
         .collect::<std::string::String>();
     match utf8.parse::<f64>() {
-        Ok(n) => Ok(Value::Number(n)),
+        Ok(n) => Ok(n.into()),
         Err(_) => syntax_error!(),
     }
 }
@@ -77,14 +76,14 @@ pub fn parse_int<X>(runtime: &mut Runtime<X>, cc: &mut CallContext) -> Result<Va
     let radix = runtime.value_to_number(radix)?;
     let radix = if radix.is_finite() { radix as i32 } else { 10 };
     if !(2..=36).contains(&radix) {
-        return Ok(Value::Number(f64::NAN));
+        return Ok(Value::NAN);
     }
     let utf8 = char::decode_utf16(s.code_units())
         .map(|r| r.unwrap_or(char::REPLACEMENT_CHARACTER))
         .collect::<std::string::String>();
     match i64::from_str_radix(&utf8, radix as u32) {
-        Ok(n) => Ok(Value::Number(n as f64)),
-        Err(_) => Ok(Value::Number(f64::NAN)),
+        Ok(n) => Ok((n as f64).into()), // TODO: overflow
+        Err(_) => Ok(Value::NAN),
     }
 }
 

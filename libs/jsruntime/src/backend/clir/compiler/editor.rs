@@ -260,16 +260,14 @@ impl<'a> Editor<'a> {
         ArgvIr(self.put_load_addr(cc, CallContext::ARGV_OFFSET))
     }
 
-    pub fn retv(&mut self) -> AnyIr {
-        const OFFSET: i64 = CallContext::RETV_OFFSET as i64;
+    pub fn put_store_retv(&mut self, retv: Value2Ir) {
         let cc = self.call_context();
-        AnyIr(self.builder.ins().iadd_imm_u(cc, OFFSET))
+        self.put_store(retv.0, cc, CallContext::RETV_OFFSET);
     }
 
-    pub fn exception(&mut self) -> AnyIr {
-        const OFFSET: i64 = CallContext::RETV_OFFSET as i64;
+    pub fn exception(&mut self) -> Value2Ir {
         let cc = self.call_context();
-        AnyIr(self.builder.ins().iadd_imm_u(cc, OFFSET))
+        Value2Ir(self.put_load_addr(cc, CallContext::RETV_OFFSET))
     }
 
     fn lambda_params(&self, index: usize) -> ir::Value {
@@ -710,8 +708,13 @@ impl<'a> Editor<'a> {
         )
     }
 
-    pub fn put_number_to_value(&mut self, value: NumberIr) -> Value2Ir {
-        Value2Ir(value.0)
+    pub fn put_number_to_value(
+        &mut self,
+        support: &mut impl EditorSupport,
+        value: NumberIr,
+    ) -> Value2Ir {
+        let flags = ir::MemFlagsData::new().with_endianness(support.isa().endianness());
+        Value2Ir(self.builder.ins().bitcast(ir::types::I64, flags, value.0))
     }
 
     pub fn put_string_to_value(&mut self, value: StringIr) -> Value2Ir {
@@ -809,9 +812,8 @@ impl<'a> Editor<'a> {
         function: ObjectIr,
         closure: ClosureIr,
         flags: CallContextFlags,
-        retv: AnyIr,
-    ) -> StatusIr {
-        logger::debug!(event = "put_call", ?function, ?closure, ?flags, ?retv);
+    ) -> (StatusIr, Value2Ir) {
+        logger::debug!(event = "put_call", ?function, ?closure, ?flags);
         self.put_clear_new_target_of_callee_cc();
         self.put_store_closure_to_callee_cc(closure);
         self.put_store_function_to_callee_cc(function);
@@ -826,9 +828,10 @@ impl<'a> Editor<'a> {
             .builder
             .ins()
             .call_indirect(self.lambda_sig, call_stub.0, args);
-        let v = self.put_get_retv_from_callee_cc();
-        self.put_store_any_to_any(v, retv);
-        StatusIr(self.builder.inst_results(call)[0])
+        (
+            StatusIr(self.builder.inst_results(call)[0]),
+            self.put_get_retv_from_callee_cc(),
+        )
     }
 
     // coroutine
@@ -961,13 +964,14 @@ impl<'a> Editor<'a> {
 
     // call context
 
-    pub fn put_get_retv_from_callee_cc(&mut self) -> AnyIr {
+    pub fn put_get_retv_from_callee_cc(&mut self) -> Value2Ir {
         const OFFSET: i32 = CallContext::RETV_OFFSET as i32;
-        AnyIr(
-            self.builder
-                .ins()
-                .stack_addr(self.addr_type, self.callee_cc, OFFSET),
-        )
+        Value2Ir(self.builder.ins().stack_load(
+            self.addr_type,
+            ir::types::I64,
+            self.callee_cc,
+            OFFSET,
+        ))
     }
 
     pub fn put_clear_new_target_of_callee_cc(&mut self) {
@@ -3063,6 +3067,25 @@ impl<'a> Editor<'a> {
             .ins()
             .iconst(self.addr_type, msg.as_ptr() as i64);
         let args = [self.runtime(), value2.0, msg];
+        self.builder.ins().call(func, &args);
+    }
+
+    #[allow(unused)]
+    pub fn put_runtime_print_value(
+        &mut self,
+        support: &mut impl EditorSupport,
+        value: Value2Ir,
+        msg: &'static CStr,
+    ) {
+        logger::debug!(event = "put_runtime_print_value", ?value, ?msg);
+        let func = self
+            .runtime_func_cache
+            .import_runtime_print_value(support, self.builder.func);
+        let msg = self
+            .builder
+            .ins()
+            .iconst(self.addr_type, msg.as_ptr() as i64);
+        let args = [self.runtime(), value.0, msg];
         self.builder.ins().call(func, &args);
     }
 

@@ -11,8 +11,7 @@ use crate::builtins::require_object_coercible;
 use crate::types::CallContext;
 use crate::types::Property;
 use crate::types::String;
-use crate::types::Value;
-use crate::types::Value2;
+use crate::types::Value2 as Value;
 use crate::types::string::EMPTY;
 use crate::types::string::SPACE;
 
@@ -42,9 +41,9 @@ pub fn constructor<X>(runtime: &mut Runtime<X>, cc: &mut CallContext) -> Result<
         let result =
             object.define_own_property(Symbol::LENGTH.into(), Property::data_xxc(length.into()));
         debug_assert!(matches!(result, Ok(true)));
-        Ok(Value::Object(object))
+        Ok(object.into())
     } else {
-        Ok(Value::String(string))
+        Ok(string.into())
     }
 }
 
@@ -60,7 +59,7 @@ pub fn string_from_char_code<X>(
         utf16.push(code_unit);
     }
     let string = runtime.create_string(&utf16);
-    Ok(Value::String(string))
+    Ok(string.into())
 }
 
 //#sec-string.fromcodepoint constructor.function
@@ -83,7 +82,7 @@ pub fn string_from_code_point<X>(
         utf16.extend_from_slice(encode_code_point(cp, &mut buf));
     }
     let string = runtime.create_string(&utf16);
-    Ok(Value::String(string))
+    Ok(string.into())
 }
 
 // 11.1.1 Static Semantics: UTF16EncodeCodePoint ( cp )
@@ -118,12 +117,12 @@ pub fn string_prototype_at<X>(
         len + relative_index
     };
     if k < 0.0 || k >= len {
-        return Ok(Value::Undefined);
+        return Ok(Value::UNDEFINED);
     }
     // TODO(perf): memory inefficient
     let code_unit = s.at(k as u32);
     let string = runtime.create_string(code_unit.as_slice());
-    Ok(Value::String(string))
+    Ok(string.into())
 }
 
 //#sec-string.prototype.charat prototype.function
@@ -139,12 +138,12 @@ pub fn string_prototype_char_at<X>(
     let position = runtime.value_to_integer_or_infinity(pos)?;
     let size = s.len() as f64;
     if position < 0.0 || position >= size {
-        return Ok(Value::String(EMPTY));
+        return Ok(EMPTY.into());
     }
     // TODO(perf): memory inefficient
     let code_unit = s.at(position as u32);
     let string = runtime.create_string(code_unit.as_slice());
-    Ok(Value::String(string))
+    Ok(string.into())
 }
 
 //#sec-string.prototype.charcodeat prototype.function
@@ -160,10 +159,10 @@ pub fn string_prototype_char_code_at<X>(
     let position = runtime.value_to_integer_or_infinity(pos)?;
     let size = s.len() as f64;
     if position < 0.0 || position >= size {
-        return Ok(Value::Number(f64::NAN));
+        return Ok(Value::NAN);
     }
     let code_unit = s.at(position as u32).unwrap();
-    Ok(Value::Number(code_unit as f64))
+    Ok(code_unit.into())
 }
 
 //#sec-string.prototype.codepointat prototype.function
@@ -179,10 +178,10 @@ pub fn string_prototype_code_point_at<X>(
     let position = runtime.value_to_integer_or_infinity(pos)?;
     let size = s.len() as f64;
     if position < 0.0 || position >= size {
-        return Ok(Value::Undefined);
+        return Ok(Value::UNDEFINED);
     }
     let result = s.code_point_at(position as u32);
-    Ok(Value::Number(result.code_point as f64))
+    Ok(result.code_point.into())
 }
 
 //#sec-string.prototype.concat prototype.function
@@ -209,7 +208,7 @@ pub fn string_prototype_concat<X>(
     } else {
         r
     };
-    Ok(Value::String(s))
+    Ok(s.into())
 }
 
 //#sec-string.prototype.endswith prototype.function
@@ -239,12 +238,12 @@ pub fn string_prototype_ends_with<X>(
 
     let search_len = search_str.len() as i64;
     if search_len == 0 {
-        return Ok(Value::Boolean(true));
+        return Ok(Value::TRUE);
     }
 
     let start = end - search_len;
     if start < 0 {
-        return Ok(Value::Boolean(false));
+        return Ok(Value::FALSE);
     }
 
     // TODO(perf): inefficient
@@ -252,7 +251,7 @@ pub fn string_prototype_ends_with<X>(
         .code_units()
         .skip(start as usize)
         .take(search_len as usize);
-    Ok(Value::Boolean(substring.eq(search_str.code_units())))
+    Ok(substring.eq(search_str.code_units()).into())
 }
 
 //#sec-string.prototype.includes prototype.function
@@ -277,7 +276,7 @@ pub fn string_prototype_includes<X>(
 
     let start = pos.clamp(0.0, len) as u32;
     let result = s.index_of(search_str, start).is_some();
-    Ok(Value::Boolean(result))
+    Ok(result.into())
 }
 
 //#sec-string.prototype.indexof prototype.function
@@ -301,7 +300,7 @@ pub fn string_prototype_index_of<X>(
 
     let start = pos.clamp(0.0, len) as u32;
     let index = s.index_of(search_str, start).map_or(-1.0, |i| i as f64);
-    Ok(Value::Number(index))
+    Ok(index.into())
 }
 
 //#sec-string.prototype.iswellformed prototype.function
@@ -315,7 +314,7 @@ pub fn string_prototype_is_well_formed<X>(
     require_object_coercible(o)?;
     let s = runtime.value_to_string(o)?;
 
-    Ok(Value::Boolean(s.is_well_formed()))
+    Ok(s.is_well_formed().into())
 }
 
 //#sec-string.prototype.lastindexof prototype.function
@@ -344,14 +343,14 @@ pub fn string_prototype_last_index_of<X>(
     let search_len = search_str.len() as f64;
 
     if len < search_len {
-        return Ok(Value::Number(-1.0));
+        return Ok((-1.0).into());
     }
 
     let start = pos.clamp(0.0, len - search_len) as u32;
     let index = s
         .last_index_of(search_str, start)
         .map_or(-1.0, |i| i as f64);
-    Ok(Value::Number(index))
+    Ok(index.into())
 }
 
 //#sec-string.prototype.padend prototype.function
@@ -387,7 +386,7 @@ fn string_padding_builtins_impl<X>(
 
     let string_length = s.len() as u64;
     if int_max_length <= string_length {
-        return Ok(Value::String(s));
+        return Ok(s.into());
     }
 
     if int_max_length > u32::MAX as u64 {
@@ -396,7 +395,7 @@ fn string_padding_builtins_impl<X>(
 
     let fill_string = cc.arg(1);
     let fill_string = match fill_string {
-        Value2::UNDEFINED => SPACE,
+        Value::UNDEFINED => SPACE,
         _ => runtime.value_to_string(fill_string)?,
     };
 
@@ -413,10 +412,10 @@ fn string_pad<X>(
 ) -> Result<Value, Error> {
     let string_length = s.len();
     if max_length <= string_length {
-        return Ok(Value::String(s));
+        return Ok(s.into());
     }
     if fill_string.is_empty() {
-        return Ok(Value::String(s));
+        return Ok(s.into());
     }
     let fill_len = max_length - string_length;
     let filler = runtime.make_string_filler(fill_string, fill_len);
@@ -424,7 +423,7 @@ fn string_pad<X>(
         PaddingPlacement::Start => runtime.concat_strings(filler, s),
         PaddingPlacement::End => runtime.concat_strings(s, filler),
     };
-    Ok(Value::String(result))
+    Ok(result.into())
 }
 
 enum PaddingPlacement {
@@ -451,7 +450,7 @@ pub fn string_prototype_repeat<X>(
     }
 
     if n == 0.0 {
-        return Ok(Value::String(EMPTY));
+        return Ok(EMPTY.into());
     }
 
     if n > u32::MAX as f64 {
@@ -459,7 +458,7 @@ pub fn string_prototype_repeat<X>(
     }
 
     let result = runtime.repeat_string(s, n as u32);
-    Ok(Value::String(result))
+    Ok(result.into())
 }
 
 //#sec-string.prototype.startswith prototype.function
@@ -489,12 +488,12 @@ pub fn string_prototype_starts_with<X>(
 
     let search_len = search_str.len();
     if search_len == 0 {
-        return Ok(Value::Boolean(true));
+        return Ok(Value::TRUE);
     }
 
     let end = start + search_len;
     if end > len {
-        return Ok(Value::Boolean(false));
+        return Ok(Value::FALSE);
     }
 
     // TODO(perf): inefficient
@@ -502,7 +501,7 @@ pub fn string_prototype_starts_with<X>(
         .code_units()
         .skip(start as usize)
         .take(search_len as usize);
-    Ok(Value::Boolean(substring.eq(search_str.code_units())))
+    Ok(substring.eq(search_str.code_units()).into())
 }
 
 //#sec-string.prototype.substring prototype.function
@@ -534,11 +533,11 @@ pub fn string_prototype_substring<X>(
     let to = final_start.max(final_end) as u32;
 
     if from == to {
-        return Ok(Value::String(EMPTY));
+        return Ok(EMPTY.into());
     }
 
     let result = runtime.create_substring(s, from, to);
-    Ok(Value::String(result))
+    Ok(result.into())
 }
 
 //#sec-string.prototype.trim prototype.function
@@ -578,7 +577,7 @@ fn trim_string<X>(
     let o = cc.this();
     require_object_coercible(o)?;
     let s = runtime.value_to_string(o)?;
-    Ok(Value::String(runtime.trim_string(s, start, end)?))
+    Ok(runtime.trim_string(s, start, end)?.into())
 }
 
 fn is_non_whitespace(cp: u32) -> bool {
@@ -592,8 +591,8 @@ fn is_non_whitespace(cp: u32) -> bool {
 impl<X> Runtime<X> {
     pub(crate) fn create_string_object(
         &mut self,
-        this: Option<&Value>,
-        args: &[Value2],
+        this: Option<Value>,
+        args: &[Value],
         new: bool,
     ) -> Result<Value, Error> {
         logger::debug!(event = "create_string_object", ?this, ?args, new);
@@ -607,22 +606,23 @@ impl<X> Runtime<X> {
         };
         // TODO(feat): NewTarget
         if new {
-            let mut object = if let Some(&Value::Object(this)) = this {
-                this
-            } else {
-                // 10.4.3.4 StringCreate ( value, prototype )
-                let mut object = self.create_object();
-                object.set_prototype(self.builtins.string_prototype);
-                object
+            let mut object = match this {
+                Some(this) if this.is_object() => this.as_object(),
+                _ => {
+                    // 10.4.3.4 StringCreate ( value, prototype )
+                    let mut object = self.create_object();
+                    object.set_prototype(self.builtins.string_prototype);
+                    object
+                }
             };
             let length = string.len();
             object.set_string(string);
             // TODO: check the result
             let _ = object
                 .define_own_property(Symbol::LENGTH.into(), Property::data_xxc(length.into()));
-            Ok(Value::Object(object))
+            Ok(object.into())
         } else {
-            Ok(Value::String(string))
+            Ok(string.into())
         }
     }
 

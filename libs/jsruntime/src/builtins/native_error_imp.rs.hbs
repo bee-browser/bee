@@ -17,8 +17,7 @@ use crate::types::CallContext;
 use crate::types::Object;
 use crate::types::Property;
 use crate::types::String;
-use crate::types::Value;
-use crate::types::Value2;
+use crate::types::Value2 as Value;
 
 use crate::logger;
 
@@ -38,7 +37,7 @@ pub fn constructor<X>(runtime: &mut Runtime<X>, cc: &mut CallContext) -> Result<
     object.set_error();
 
     let message = cc.arg(0);
-    if message != Value2::UNDEFINED {
+    if message != Value::UNDEFINED {
         let msg = runtime.value_to_string(message)?;
         // TODO: error handling
         let result = object.define_own_property(
@@ -59,7 +58,7 @@ pub fn constructor<X>(runtime: &mut Runtime<X>, cc: &mut CallContext) -> Result<
         }
     }
 
-    Ok(Value::Object(object))
+    Ok(object.into())
 }
 
 //#sec-nativeerror.prototype.message prototype.property

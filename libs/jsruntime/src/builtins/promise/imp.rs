@@ -10,8 +10,7 @@ use crate::lambda::LambdaId;
 use crate::types::CallContext;
 use crate::types::Object;
 use crate::types::Status;
-use crate::types::Value;
-use crate::types::Value2;
+use crate::types::Value2 as Value;
 
 use super::BuiltinFunctionParams;
 use super::logger;
@@ -44,24 +43,24 @@ pub fn constructor<X>(runtime: &mut Runtime<X>, cc: &mut CallContext) -> Result<
     let result = runtime.call(
         cc,
         executor,
-        Value2::UNDEFINED,
+        Value::UNDEFINED,
         &[resolve.into(), reject.into()],
     );
     if let Err(value) = result {
         runtime.emit_promise_rejected(object, value);
     }
 
-    Ok(Value::Object(object))
+    Ok(object.into())
 }
 
 extern "C" fn promise_coroutine<X>(_runtime: &mut Runtime<X>, cc: &mut CallContext) -> Status {
     let value = cc.args().get(1).cloned().unwrap();
     if value.is_valid() {
-        cc.returns(value.into())
+        cc.returns(value)
     } else {
         let error = cc.args().get(2).cloned().unwrap();
         debug_assert!(error.is_valid());
-        cc.throws(error.into())
+        cc.throws(error)
     }
 }
 
@@ -110,14 +109,14 @@ fn promise_resolve_sync<X>(runtime: &mut Runtime<X>, cc: &mut CallContext) -> Re
     };
     debug_assert!(runtime.is_promise_object(promise));
 
-    let resolution: Value2 = cc.arg(0);
+    let resolution = cc.arg(0);
     // TODO: the 'then' property
     if resolution.is_object() && resolution.as_object() == promise {
         type_error!()
     } else {
         // TODO: fullfill_promise
         runtime.emit_promise_resolved(promise, resolution);
-        Ok(Value::Undefined)
+        Ok(Value::UNDEFINED)
     }
 }
 
@@ -138,5 +137,5 @@ extern "C" fn promise_reject<X>(runtime: &mut Runtime<X>, cc: &mut CallContext) 
 
     let error = cc.arg(0);
     runtime.emit_promise_rejected(promise, error);
-    cc.returns(Value::Undefined)
+    cc.returns(Value::UNDEFINED)
 }

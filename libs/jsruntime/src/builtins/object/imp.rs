@@ -11,8 +11,7 @@ use crate::types::Object;
 use crate::types::Property;
 use crate::types::PropertyFlags;
 use crate::types::PropertyKey;
-use crate::types::Value;
-use crate::types::Value2;
+use crate::types::Value2 as Value;
 
 use super::logger;
 
@@ -30,8 +29,8 @@ pub fn constructor<X>(runtime: &mut Runtime<X>, cc: &mut CallContext) -> Result<
     }
 
     match cc.arg(0) {
-        Value2::NONE => unreachable!(),
-        Value2::UNDEFINED | Value2::NULL => Ok(runtime
+        Value::NONE => unreachable!(),
+        Value::UNDEFINED | Value::NULL => Ok(runtime
             .ordinary_object_create(runtime.builtins.object_prototype)
             .into()),
         value => Ok(runtime.value_to_object(value)?.into()),
@@ -46,8 +45,8 @@ pub fn object_assign<X>(runtime: &mut Runtime<X>, cc: &mut CallContext) -> Resul
     // TODO(feat): `sources` is a rest parameter.
     for arg in cc.args().iter().skip(1).cloned() {
         match arg {
-            Value2::NONE => unreachable!(),
-            Value2::UNDEFINED | Value2::NULL => continue,
+            Value::NONE => unreachable!(),
+            Value::UNDEFINED | Value::NULL => continue,
             _ => {
                 let from = runtime.value_to_object(arg)?;
                 for (key, prop) in from.iter_own_properties() {
@@ -66,8 +65,8 @@ pub fn object_create<X>(runtime: &mut Runtime<X>, cc: &mut CallContext) -> Resul
     logger::debug!(event = "object_create");
     let proto = cc.arg(0);
     match proto {
-        Value2::NONE => unreachable!(),
-        Value2::NULL => (),
+        Value::NONE => unreachable!(),
+        Value::NULL => (),
         _ if proto.is_object() => (),
         _ => return type_error!("Object prototype may only be an Object or null"),
     }
@@ -77,8 +76,8 @@ pub fn object_create<X>(runtime: &mut Runtime<X>, cc: &mut CallContext) -> Resul
     }
     let properties = cc.arg(1);
     match properties {
-        Value2::NONE => unreachable!(),
-        Value2::UNDEFINED => Ok(obj.into()),
+        Value::NONE => unreachable!(),
+        Value::UNDEFINED => Ok(obj.into()),
         _ => Ok(runtime.object_define_properties(obj, properties)?.into()),
     }
 }
@@ -90,7 +89,7 @@ pub fn object_define_properties<X>(
 ) -> Result<Value, Error> {
     logger::debug!(event = "object_define_properties");
     let obj = match cc.arg(0) {
-        Value2::NONE => unreachable!(),
+        Value::NONE => unreachable!(),
         arg if arg.is_object() => arg.as_object(),
         _ => return type_error!("Object.defineProperties called on non-object"),
     };
@@ -104,7 +103,7 @@ pub fn object_define_property<X>(
 ) -> Result<Value, Error> {
     logger::debug!(event = "object_define_property");
     let mut obj = match cc.arg(0) {
-        Value2::NONE => unreachable!(),
+        Value::NONE => unreachable!(),
         arg if arg.is_object() => arg.as_object(),
         _ => return type_error!("Object.defineProperty called on non-object"),
     };
@@ -135,7 +134,7 @@ pub fn object_prototype_is_prototype_of<X>(
 ) -> Result<Value, Error> {
     logger::debug!(event = "object_prototype_is_prototype_of");
     let mut value = match cc.arg(0) {
-        Value2::NONE => unreachable!(),
+        Value::NONE => unreachable!(),
         arg if arg.is_object() => arg.as_object(),
         _ => return Ok(Value::FALSE),
     };
@@ -160,7 +159,7 @@ pub fn object_prototype_property_is_enumerable<X>(
     let key = runtime.value_to_property_key(cc.arg(0))?;
     let obj = runtime.value_to_object(cc.this())?;
     match obj.get_own_property(&key) {
-        Some(prop) => Ok(Value::Boolean(prop.is_enumerable())),
+        Some(prop) => Ok(prop.is_enumerable().into()),
         None => Ok(Value::FALSE),
     }
 }
@@ -172,17 +171,17 @@ pub fn object_prototype_to_string<X>(
 ) -> Result<Value, Error> {
     logger::debug!(event = "object_prototype_to_string");
     match cc.this() {
-        Value2::NONE => unreachable!(),
-        Value2::UNDEFINED => Ok(Value::String(const_string_handle!("[object Undefined]"))),
-        Value2::NULL => Ok(Value::String(const_string_handle!("[object Null]"))),
+        Value::NONE => unreachable!(),
+        Value::UNDEFINED => Ok(const_string_handle!("[object Undefined]").into()),
+        Value::NULL => Ok(const_string_handle!("[object Null]").into()),
         this => {
             let obj = runtime.value_to_object(this)?;
             // TODO(feat): IsArray(obj), "[object Array]"
             // TODO(feat): "[object Arguments]"
             if obj.is_callable() {
-                Ok(Value::String(const_string_handle!("[object Function]")))
+                Ok(const_string_handle!("[object Function]").into())
             } else if obj.is_error() {
-                Ok(Value::String(const_string_handle!("[object Error]")))
+                Ok(const_string_handle!("[object Error]").into())
             } else {
                 // TODO(feat): "[object Boolean]"
                 // TODO(feat): "[object Number]"
@@ -190,7 +189,7 @@ pub fn object_prototype_to_string<X>(
                 // TODO(feat): "[object Date]"
                 // TODO(feat): "[object RegExp]"
                 // TODO(feat): Get(obj, %Symbol.toStringTag%)
-                Ok(Value::String(const_string_handle!("[object Object]")))
+                Ok(const_string_handle!("[object Object]").into())
             }
         }
     }
@@ -202,7 +201,7 @@ pub fn object_prototype_value_of<X>(
     cc: &mut CallContext,
 ) -> Result<Value, Error> {
     logger::debug!(event = "object_prototype_value_of");
-    Ok(Value::Object(runtime.value_to_object(cc.this())?))
+    Ok(runtime.value_to_object(cc.this())?.into())
 }
 
 // helpers
@@ -212,12 +211,12 @@ impl<X> Runtime<X> {
     fn object_define_properties(
         &mut self,
         mut obj: HandleMut<Object>,
-        properties: Value2,
+        properties: Value,
     ) -> Result<HandleMut<Object>, Error> {
         let props = self.value_to_object(properties)?;
         for (key, prop) in props.iter_own_properties() {
             let desc_obj = prop.value();
-            if desc_obj != Value2::UNDEFINED && prop.is_enumerable() {
+            if desc_obj != Value::UNDEFINED && prop.is_enumerable() {
                 let new_prop = self.value_to_property(desc_obj)?;
                 obj.define_own_property(key.clone(), new_prop)?;
             }
@@ -226,7 +225,7 @@ impl<X> Runtime<X> {
     }
 
     // 7.1.19 ToPropertyKey ( argument )
-    fn value_to_property_key(&mut self, value: Value2) -> Result<PropertyKey, Error> {
+    fn value_to_property_key(&mut self, value: Value) -> Result<PropertyKey, Error> {
         // TODO: ToPrimitive(value, STRING)
         let string = self.value_to_string(value)?;
         // TODO(perf): inefficient
@@ -235,15 +234,15 @@ impl<X> Runtime<X> {
     }
 
     // 6.2.6.5 ToPropertyDescriptor ( obj )
-    fn value_to_property(&mut self, desc: Value2) -> Result<Property, Error> {
+    fn value_to_property(&mut self, desc: Value) -> Result<Property, Error> {
         let obj = match desc {
-            Value2::NONE => unreachable!(),
+            Value::NONE => unreachable!(),
             _ if desc.is_object() => desc.as_object(),
             _ => return type_error!(),
         };
 
         let mut flags = PropertyFlags::empty();
-        let mut value = Value2::NONE;
+        let mut value = Value::NONE;
 
         if let Some(v) = obj.get_value(&Symbol::ENUMERABLE.into()) {
             if v.to_boolean() {
@@ -269,8 +268,8 @@ impl<X> Runtime<X> {
 
         let getter = if let Some(v) = obj.get_value(&Symbol::GET.into()) {
             match v {
-                Value2::NONE => unreachable!(),
-                Value2::UNDEFINED => None,
+                Value::NONE => unreachable!(),
+                Value::UNDEFINED => None,
                 _ if v.is_callable() => Some(v.as_object()),
                 _ => return type_error!("Getter must be callable"),
             }
@@ -280,8 +279,8 @@ impl<X> Runtime<X> {
 
         let setter = if let Some(v) = obj.get_value(&Symbol::SET.into()) {
             match v {
-                Value2::NONE => unreachable!(),
-                Value2::UNDEFINED => None,
+                Value::NONE => unreachable!(),
+                Value::UNDEFINED => None,
                 _ if v.is_callable() => Some(v.as_object()),
                 _ => return type_error!("Setter must be callable"),
             }
@@ -297,7 +296,7 @@ impl<X> Runtime<X> {
         }
 
         if !value.is_valid() {
-            value = Value2::UNDEFINED;
+            value = Value::UNDEFINED;
         }
 
         Ok(Property::data(value, flags))
