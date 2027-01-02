@@ -77,7 +77,7 @@ impl Value2 {
 
     // `bit 62..50` all 1.  `CANONICAL_NAN_BITS` (`0x7ff8_...`) has bit 50 == 0,
     // so `is_number()` returns `true` in a single mask + compare.
-    const TAGGED_NON_NUMBER_MASK: u64 = 0x7ffc_0000_0000_0000;
+    pub const TAGGED_NON_NUMBER_MASK: u64 = 0x7ffc_0000_0000_0000;
     const CANONICAL_NAN_BITS: u64 = 0x7ff8_0000_0000_0000;
     const INFINITY_BITS: u64 = 0x7ff0_0000_0000_0000;
 

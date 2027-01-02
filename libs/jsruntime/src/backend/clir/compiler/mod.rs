@@ -897,7 +897,7 @@ where
 
     fn process_parent_class(&mut self) {
         let (operand, _) = self.dereference();
-        let parent = self.emit_operand_to_value2(operand);
+        let parent = self.emit_operand_to_value2(&operand);
         self.class_context_stack
             .last_mut()
             .unwrap()
@@ -1370,8 +1370,7 @@ where
             Locator::Global => {
                 let global_object = self.support.global_object();
                 let global_object = self.editor.put_object(global_object.as_addr());
-                let value = self.editor.put_alloc_any();
-                self.editor.put_store_object_to_any(object, value);
+                let value = self.editor.put_object_to_value(object);
                 let (status, retv) = self.editor.put_runtime_set_value_by_symbol(
                     self.support,
                     global_object,
@@ -1388,8 +1387,6 @@ where
     fn perform_make_constructor(&mut self, function: ObjectIr) {
         logger::debug!(event = "make_constructor", ?function);
 
-        let value = self.editor.put_alloc_any();
-
         // TODO(feat): implement others
 
         let object_prototype = self.object_prototype();
@@ -1397,7 +1394,7 @@ where
             .editor
             .put_runtime_create_object(self.support, object_prototype);
 
-        self.editor.put_store_object_to_any(function, value);
+        let value = self.editor.put_object_to_value(function);
         // TODO(feat): [[Writable]]: writablePrototype, [[Enumerable]]: false,
         // [[Configurable]]: true
         let (status, retv) = self.editor.put_runtime_create_data_property_by_symbol(
@@ -1408,7 +1405,7 @@ where
         );
         self.emit_check_status_for_exception(status, retv);
 
-        self.editor.put_store_object_to_any(prototype, value);
+        let value = self.editor.put_object_to_value(prototype);
         // TODO(feat): [[Writable]]: writablePrototype, [[Enumerable]]: false,
         // [[Configurable]]: false
         let (status, retv) = self.editor.put_runtime_create_data_property_by_symbol(
@@ -1434,8 +1431,7 @@ where
             unsafe { std::slice::from_raw_parts(name.as_ptr(), name.len()) }
         };
         let name = self.editor.put_create_string(self.support, name);
-        let value = self.editor.put_alloc_any();
-        self.editor.put_store_string_to_any(name, value);
+        let value = self.editor.put_string_to_value(name);
         // TODO(feat): [[Writable]]: false, [[Enumerable]]: false, [[Configurable]]: true
         let (status, retv) = self.editor.put_runtime_create_data_property_by_symbol(
             self.support,
@@ -1739,7 +1735,12 @@ where
                 self.emit_throw_internal_error(const_string_handle!("TODO: ToString(object)"));
                 self.editor.put_create_string(self.support, &[])
             }
-            Operand::Any(value, _) => self.editor.put_runtime_to_string(self.support, *value),
+            Operand::Any(value, _) => {
+                let value = self
+                    .editor
+                    .put_runtime_value_to_value2(self.support, *value);
+                self.editor.put_runtime_to_string(self.support, value)
+            }
             Operand::Lambda(..)
             | Operand::Closure(_)
             | Operand::Coroutine(_)
@@ -1805,8 +1806,7 @@ where
                 return;
             }
         };
-        let value = self.editor.put_alloc_any();
-        self.emit_store_operand_to_any(&operand, value);
+        let value = self.emit_operand_to_value2(&operand);
 
         // 7.3.6 CreateDataPropertyOrThrow ( O, P, V )
 
@@ -1884,8 +1884,7 @@ where
         let (operand, ..) = self.dereference();
 
         // 2. Let fromValue be ? GetValue(exprValue).
-        let from_value = self.editor.put_alloc_any();
-        self.emit_store_operand_to_any(&operand, from_value);
+        let from_value = self.emit_operand_to_value2(&operand);
 
         // TODO: 3. Let excludedNames be a new empty List.
 
@@ -1904,8 +1903,7 @@ where
         let (operand, ..) = self.dereference();
 
         // 2. Let fromValue be ? GetValue(exprValue).
-        let from_value = self.editor.put_alloc_any();
-        self.emit_store_operand_to_any(&operand, from_value);
+        let from_value = self.emit_operand_to_value2(&operand);
 
         let object = self.peek_object(0);
 
@@ -1946,8 +1944,7 @@ where
             Operand::String(..) => self.process_string(&STRING),
             Operand::Object(object) => {
                 // TODO(perf): inefficient
-                let value = self.emit_create_any();
-                self.editor.put_store_object_to_any(object, value);
+                let value = self.editor.put_object_to_value(object);
                 let string = self.editor.put_runtime_typeof(self.support, value);
                 self.operand_stack.push(Operand::String(string, None));
             }
@@ -1967,6 +1964,7 @@ where
                 }
             },
             Operand::Any(value, None) => {
+                let value = self.editor.put_runtime_value_to_value2(self.support, value);
                 let string = self.editor.put_runtime_typeof(self.support, value);
                 self.operand_stack.push(Operand::String(string, None));
             }
@@ -2086,24 +2084,27 @@ where
                 Operand::Any(lhs, Some(Value::String(_))),
                 Operand::Any(rhs, Some(Value::String(_))),
             ) => {
+                let lhs = self.editor.put_runtime_value_to_value2(self.support, *lhs);
+                let rhs = self.editor.put_runtime_value_to_value2(self.support, *rhs);
+
                 if self.support.is_runtime_assert_enabled() {
-                    let is_string = self.editor.put_is_string(*lhs);
+                    let is_string = self.editor.put_is_string(lhs);
                     self.editor.put_assert(
                         self.support,
                         is_string,
                         c"process_addition: lhs should be a string",
                     );
                 }
-                let lhs = self.editor.put_load_string(*lhs);
+                let lhs = self.editor.put_as_string(lhs);
                 if self.support.is_runtime_assert_enabled() {
-                    let is_string = self.editor.put_is_string(*rhs);
+                    let is_string = self.editor.put_is_string(rhs);
                     self.editor.put_assert(
                         self.support,
                         is_string,
                         c"process_addition: rhs should be a string",
                     );
                 }
-                let rhs = self.editor.put_load_string(*rhs);
+                let rhs = self.editor.put_as_string(rhs);
                 let string = self
                     .editor
                     .put_runtime_concat_strings(self.support, lhs, rhs);
@@ -2125,7 +2126,13 @@ where
             }
             (Operand::Any(lhs_value, _), Operand::Any(rhs_value, _)) => {
                 // TODO(feat): ToPrimitive(lhs_value)
+                let lhs_value = self
+                    .editor
+                    .put_runtime_value_to_value2(self.support, *lhs_value);
                 // TODO(feat): ToPrimitive(rhs_value)
+                let rhs_value = self
+                    .editor
+                    .put_runtime_value_to_value2(self.support, *rhs_value);
 
                 let then_block = self.editor.create_block();
                 let else_block = self.editor.create_block();
@@ -2133,8 +2140,8 @@ where
                 let result = self.emit_create_any();
 
                 // if lhs.value.is_string() || rhs.value.is_string()
-                let lhs_is_string = self.editor.put_is_string(*lhs_value);
-                let rhs_is_string = self.editor.put_is_string(*rhs_value);
+                let lhs_is_string = self.editor.put_is_string(lhs_value);
+                let rhs_is_string = self.editor.put_is_string(rhs_value);
                 let is_string = self.editor.put_logical_or(lhs_is_string, rhs_is_string);
                 self.editor
                     .put_branch(is_string, then_block, &[], else_block, &[]);
@@ -2165,6 +2172,9 @@ where
             }
             (Operand::Any(lhs_value, _), _) => {
                 // TODO(feat): ToPrimitive(lhs_value)
+                let lhs_value = self
+                    .editor
+                    .put_runtime_value_to_value2(self.support, *lhs_value);
 
                 let then_block = self.editor.create_block();
                 let else_block = self.editor.create_block();
@@ -2172,13 +2182,13 @@ where
                 let result = self.emit_create_any();
 
                 // if lhs.value.is_string()
-                let is_string = self.editor.put_is_string(*lhs_value);
+                let is_string = self.editor.put_is_string(lhs_value);
                 self.editor
                     .put_branch(is_string, then_block, &[], else_block, &[]);
                 // then
                 {
                     self.editor.switch_to_block(then_block);
-                    let lhs = self.editor.put_load_string(*lhs_value);
+                    let lhs = self.editor.put_as_string(lhs_value);
                     let rhs = self.perform_to_string(&rhs);
                     let string = self
                         .editor
@@ -2202,6 +2212,9 @@ where
             }
             (_, Operand::Any(rhs_value, _)) => {
                 // TODO(feat): ToPrimitive(rhs_value)
+                let rhs_value = self
+                    .editor
+                    .put_runtime_value_to_value2(self.support, *rhs_value);
 
                 let then_block = self.editor.create_block();
                 let else_block = self.editor.create_block();
@@ -2209,14 +2222,14 @@ where
                 let result = self.emit_create_any();
 
                 // if rhs.value.is_string()
-                let is_string = self.editor.put_is_string(*rhs_value);
+                let is_string = self.editor.put_is_string(rhs_value);
                 self.editor
                     .put_branch(is_string, then_block, &[], else_block, &[]);
                 // then
                 {
                     self.editor.switch_to_block(then_block);
                     let lhs = self.perform_to_string(&lhs);
-                    let rhs = self.editor.put_load_string(*rhs_value);
+                    let rhs = self.editor.put_as_string(rhs_value);
                     let string = self
                         .editor
                         .put_runtime_concat_strings(self.support, lhs, rhs);
@@ -2362,10 +2375,10 @@ where
     // 13.10.1 Runtime Semantics: Evaluation
     fn process_instanceof(&mut self) {
         let (lhs, ..) = self.dereference();
-        let value = self.emit_operand_to_value2(lhs);
+        let value = self.emit_operand_to_value2(&lhs);
 
         let (rhs, ..) = self.dereference();
-        let target = self.emit_operand_to_value2(rhs);
+        let target = self.emit_operand_to_value2(&rhs);
 
         let (status, retv) = self
             .editor
@@ -2506,8 +2519,7 @@ where
             Operand::VariableReference(symbol, Locator::Global) => {
                 let global_object = self.support.global_object();
                 let object = self.editor.put_object(global_object.as_addr());
-                let value = self.editor.put_alloc_any();
-                self.emit_store_operand_to_any(&rhs, value);
+                let value = self.emit_operand_to_value2(&rhs);
                 // TODO(feat): ReferenceError, TypeError
                 let (status, retv) = self.editor.put_runtime_set_value_by_symbol(
                     self.support,
@@ -2532,8 +2544,7 @@ where
                         return;
                     }
                 };
-                let value = self.editor.put_alloc_any();
-                self.emit_store_operand_to_any(&rhs, value);
+                let value = self.emit_operand_to_value2(&rhs);
                 let (status, retv) = match key {
                     PropertyKey::Symbol(key) => self.editor.put_runtime_set_value_by_symbol(
                         self.support,
@@ -3220,7 +3231,8 @@ where
 
         // if ##error.has_value()
         let error = self.get_hidden_error();
-        let has_error = self.editor.put_has_value(error);
+        let err = self.editor.put_runtime_value_to_value2(self.support, error);
+        let has_error = self.editor.put_is_valid(err);
         self.editor
             .put_branch(has_error, has_error_block, &[], result_block, &[]);
         // {
@@ -3375,56 +3387,28 @@ where
         if self.support.is_runtime_assert_enabled() {
             // TODO(refactor): assert(promise.is_object())
         }
-        let promise = self.editor.put_load_object(promise);
+        let promise = self
+            .editor
+            .put_runtime_value_to_value2(self.support, promise);
+        let promise = self.editor.put_as_object(promise);
 
         let (operand, ..) = self.dereference();
-        match operand {
-            Operand::Undefined => {
-                let result = self.editor.put_alloc_any();
-                self.editor.put_store_undefined_to_any(result);
-                self.editor
-                    .put_runtime_emit_promise_resolved(self.support, promise, result);
-            }
-            Operand::Null => {
-                let result = self.editor.put_alloc_any();
-                self.editor.put_store_null_to_any(result);
-                self.editor
-                    .put_runtime_emit_promise_resolved(self.support, promise, result);
-            }
-            Operand::Boolean(value, ..) => {
-                let result = self.editor.put_alloc_any();
-                self.editor.put_store_boolean_to_any(value, result);
-                self.editor
-                    .put_runtime_emit_promise_resolved(self.support, promise, result);
-            }
-            Operand::Number(value, ..) => {
-                let result = self.editor.put_alloc_any();
-                self.editor.put_store_number_to_any(value, result);
-                self.editor
-                    .put_runtime_emit_promise_resolved(self.support, promise, result);
-            }
-            Operand::String(value, ..) => {
-                let result = self.editor.put_alloc_any();
-                self.editor.put_store_string_to_any(value, result);
-                self.editor
-                    .put_runtime_emit_promise_resolved(self.support, promise, result);
-            }
-            Operand::Object(value) => {
-                let result = self.editor.put_alloc_any();
-                self.editor.put_store_object_to_any(value, result);
-                self.editor
-                    .put_runtime_emit_promise_resolved(self.support, promise, result);
-            }
-            Operand::Any(value, ..) => {
-                self.editor
-                    .put_runtime_emit_promise_resolved(self.support, promise, value);
-            }
+        let value = match operand {
+            Operand::Undefined => self.editor.put_const_value(Value2::UNDEFINED),
+            Operand::Null => self.editor.put_const_value(Value2::NULL),
+            Operand::Boolean(value, ..) => self.editor.put_boolean_to_value(value),
+            Operand::Number(value, ..) => self.editor.put_number_to_value(self.support, value),
+            Operand::String(value, ..) => self.editor.put_string_to_value(value),
+            Operand::Object(value) => self.editor.put_object_to_value(value),
+            Operand::Any(value, ..) => self.editor.put_runtime_value_to_value2(self.support, value),
             Operand::Lambda(..)
             | Operand::Closure(_)
             | Operand::Coroutine(_)
             | Operand::VariableReference(..)
             | Operand::PropertyReference(..) => unreachable!("{operand:?}"),
-        }
+        };
+        self.editor
+            .put_runtime_emit_promise_resolved(self.support, promise, value);
     }
 
     fn process_discard(&mut self) {
@@ -3476,7 +3460,12 @@ where
             | Operand::Number(..)
             | Operand::String(..)
             | Operand::Object(_) => self.editor.put_boolean(true),
-            Operand::Any(value, ..) => self.editor.put_is_non_nullish(*value),
+            Operand::Any(value, ..) => {
+                let value = self
+                    .editor
+                    .put_runtime_value_to_value2(self.support, *value);
+                self.editor.put_is_non_nullish(value)
+            }
             Operand::Lambda(..)
             | Operand::Closure(_)
             | Operand::Coroutine(_)
@@ -3523,7 +3512,12 @@ where
                 self.editor.put_boolean(false)
             }
             Operand::Object(_) => self.editor.put_boolean(true),
-            Operand::Any(value, ..) => self.editor.put_runtime_to_boolean(self.support, *value),
+            Operand::Any(value, ..) => {
+                let value = self
+                    .editor
+                    .put_runtime_value_to_value2(self.support, *value);
+                self.editor.put_runtime_to_boolean(self.support, value)
+            }
             Operand::Lambda(..)
             | Operand::Closure(_)
             | Operand::Coroutine(_)
@@ -3550,7 +3544,12 @@ where
                 self.emit_throw_internal_error(const_string_handle!("TODO: ToNumber(object)"));
                 self.editor.put_number(f64::NAN)
             }
-            Operand::Any(value, ..) => self.editor.put_runtime_to_numeric(self.support, *value),
+            Operand::Any(value, ..) => {
+                let value = self
+                    .editor
+                    .put_runtime_value_to_value2(self.support, *value);
+                self.editor.put_runtime_to_numeric(self.support, value)
+            }
             Operand::Lambda(..)
             | Operand::Closure(_)
             | Operand::Coroutine(_)
@@ -3559,28 +3558,24 @@ where
         }
     }
 
-    fn perform_to_any(&mut self, operand: &Operand) -> AnyIr {
-        let any = self.editor.put_alloc_any();
-        self.emit_store_operand_to_any(operand, any);
-        any
-    }
-
     // 7.2.13 IsLooselyEqual ( x, y )
     fn perform_is_loosely_equal(&mut self, lhs: &Operand, rhs: &Operand) -> BooleanIr {
         logger::debug!(event = "perform_is_loosely_equal", ?lhs, ?rhs);
         if let Operand::Any(lhs, ..) = lhs {
             // TODO: compile-time evaluation
-            let rhs = self.perform_to_any(rhs);
+            let lhs = self.editor.put_runtime_value_to_value2(self.support, *lhs);
+            let rhs = self.emit_operand_to_value2(rhs);
             return self
                 .editor
-                .put_runtime_is_loosely_equal(self.support, *lhs, rhs);
+                .put_runtime_is_loosely_equal(self.support, lhs, rhs);
         }
         if let Operand::Any(rhs, ..) = rhs {
             // TODO: compile-time evaluation
-            let lhs = self.perform_to_any(lhs);
+            let lhs = self.emit_operand_to_value2(lhs);
+            let rhs = self.editor.put_runtime_value_to_value2(self.support, *rhs);
             return self
                 .editor
-                .put_runtime_is_loosely_equal(self.support, lhs, *rhs);
+                .put_runtime_is_loosely_equal(self.support, lhs, rhs);
         }
 
         // 1. If Type(x) is Type(y), then Return IsStrictlyEqual(x, y).
@@ -3606,8 +3601,8 @@ where
         // TODO: 9. If x is a Boolean, return ! IsLooselyEqual(! ToNumber(x), y).
         // TODO: 10. If y is a Boolean, return ! IsLooselyEqual(x, ! ToNumber(y)).
         // TODO: ...
-        let lhs = self.perform_to_any(lhs);
-        let rhs = self.perform_to_any(rhs);
+        let lhs = self.emit_operand_to_value2(lhs);
+        let rhs = self.emit_operand_to_value2(rhs);
         self.editor
             .put_runtime_is_loosely_equal(self.support, lhs, rhs)
     }
@@ -3647,15 +3642,23 @@ where
     fn perform_any_is_strictly_equal(&mut self, lhs: AnyIr, rhs: &Operand) -> BooleanIr {
         logger::debug!(event = "create_any_is_strictly_equal", ?lhs, ?rhs);
         match rhs {
-            Operand::Undefined => self.editor.put_is_undefined(lhs),
-            Operand::Null => self.editor.put_is_null(lhs),
+            Operand::Undefined => {
+                let lhs = self.editor.put_runtime_value_to_value2(self.support, lhs);
+                self.editor.put_is_undefined(lhs)
+            }
+            Operand::Null => {
+                let lhs = self.editor.put_runtime_value_to_value2(self.support, lhs);
+                self.editor.put_is_null(lhs)
+            }
             Operand::Boolean(rhs, ..) => self.perform_is_same_boolean(lhs, *rhs),
             Operand::Number(rhs, ..) => self.perform_is_same_number(lhs, *rhs),
             Operand::String(rhs, ..) => self.perform_is_same_string(lhs, *rhs),
             Operand::Object(rhs) => self.perform_is_same_object(lhs, *rhs),
             Operand::Any(rhs, ..) => {
+                let lhs = self.editor.put_runtime_value_to_value2(self.support, lhs);
+                let rhs = self.editor.put_runtime_value_to_value2(self.support, *rhs);
                 self.editor
-                    .put_runtime_is_strictly_equal(self.support, lhs, *rhs)
+                    .put_runtime_is_strictly_equal(self.support, lhs, rhs)
             }
             Operand::Lambda(..)
             | Operand::Closure(_)
@@ -3693,6 +3696,9 @@ where
     }
 
     fn perform_is_same_number(&mut self, value: AnyIr, number: NumberIr) -> BooleanIr {
+        // TODO: remove
+        let value = self.editor.put_runtime_value_to_value2(self.support, value);
+
         let then_block = self.editor.create_block();
         let else_block = self.editor.create_block();
         let merge_block = self.editor.create_block_with_i8();
@@ -3703,7 +3709,7 @@ where
             .put_branch(cond, then_block, &[], else_block, &[]);
         // {
         self.editor.switch_to_block(then_block);
-        let n = self.editor.put_load_number(value);
+        let n = self.editor.put_as_number(self.support, value);
         let then_value = self.editor.put_is_same_number(n, number);
         self.editor.put_jump(merge_block, &[then_value.0.into()]);
         // } else {
@@ -3717,6 +3723,8 @@ where
     }
 
     fn perform_is_same_string(&mut self, value: AnyIr, string: StringIr) -> BooleanIr {
+        let value = self.editor.put_runtime_value_to_value2(self.support, value);
+
         let then_block = self.editor.create_block();
         let else_block = self.editor.create_block();
         let merge_block = self.editor.create_block_with_i8();
@@ -3727,7 +3735,7 @@ where
             .put_branch(cond, then_block, &[], else_block, &[]);
         // {
         self.editor.switch_to_block(then_block);
-        let s = self.editor.put_load_string(value);
+        let s = self.editor.put_as_string(value);
         let then_value = self.editor.put_is_same_string(self.support, s, string);
         self.editor.put_jump(merge_block, &[then_value.0.into()]);
         // } else {
@@ -3908,7 +3916,7 @@ where
 
     fn store_operand_to_retv(&mut self, operand: Operand) {
         logger::debug!(event = "store_operand_to_retv", ?operand);
-        let v = self.emit_operand_to_value2(operand);
+        let v = self.emit_operand_to_value2(&operand);
         self.editor.put_store_retv(v);
     }
 
@@ -3932,15 +3940,15 @@ where
         for i in (0..argc).rev() {
             let (operand, ..) = self.dereference();
             // TODO(perf): inefficient
-            let arg = self.emit_operand_to_value2(operand);
+            let arg = self.emit_operand_to_value2(&operand);
             self.editor.put_store_arg(arg, argv, i);
         }
         self.editor.put_store_argc_to_callee_cc(argc);
     }
 
-    fn emit_operand_to_value2(&mut self, operand: Operand) -> Value2Ir {
+    fn emit_operand_to_value2(&mut self, operand: &Operand) -> Value2Ir {
         logger::debug!(event = "emit_operand_to_value2", ?operand);
-        match operand {
+        match *operand {
             Operand::Undefined => self.editor.put_const_value(Value2::UNDEFINED),
             Operand::Null => self.editor.put_const_value(Value2::NULL),
             Operand::Boolean(value, _) => self.editor.put_boolean_to_value(value),
