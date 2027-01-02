@@ -1177,31 +1177,17 @@ where
             Operand::Null => Symbol::KEYWORD_NULL.into(),
             Operand::Boolean(_, Some(false)) => Symbol::KEYWORD_FALSE.into(),
             Operand::Boolean(_, Some(true)) => Symbol::KEYWORD_TRUE.into(),
-            Operand::Boolean(value, None) => {
-                let any = self.editor.put_alloc_any();
-                self.editor.put_store_boolean_to_any(value, any);
-                any.into()
-            }
+            Operand::Boolean(value, None) => self.editor.put_boolean_to_value(value).into(),
             Operand::Number(_, Some(value)) => value.into(),
             Operand::Number(value, None) => {
-                let any = self.editor.put_alloc_any();
-                self.editor.put_store_number_to_any(value, any);
-                any.into()
+                self.editor.put_number_to_value(self.support, value).into()
             }
             Operand::String(_, Some(value)) => self
                 .support
                 .make_symbol_from_name(value.make_utf16())
                 .into(),
-            Operand::String(value, None) => {
-                let any = self.editor.put_alloc_any();
-                self.editor.put_store_string_to_any(value, any);
-                any.into()
-            }
-            Operand::Object(value) => {
-                let any = self.editor.put_alloc_any();
-                self.editor.put_store_object_to_any(value, any);
-                any.into()
-            }
+            Operand::String(value, None) => self.editor.put_string_to_value(value).into(),
+            Operand::Object(value) => self.editor.put_object_to_value(value).into(),
             Operand::Any(_, Some(Value::Undefined)) => Symbol::KEYWORD_UNDEFINED.into(),
             Operand::Any(_, Some(Value::Null)) => Symbol::KEYWORD_NULL.into(),
             Operand::Any(_, Some(Value::Boolean(false))) => Symbol::KEYWORD_FALSE.into(),
@@ -1210,7 +1196,10 @@ where
                 .support
                 .make_symbol_from_name(value.make_utf16())
                 .into(),
-            Operand::Any(value, None) => value.into(),
+            Operand::Any(value, None) => self
+                .editor
+                .put_runtime_value_to_value2(self.support, value)
+                .into(),
             Operand::Any(..) => todo!(),
             Operand::Lambda(..)
             | Operand::Closure(_)
@@ -1852,7 +1841,7 @@ where
                 key,
                 value,
             ),
-            PropertyKey::Any(key) => self.editor.put_runtime_create_data_property_by_any(
+            PropertyKey::Value(key) => self.editor.put_runtime_create_data_property_by_value(
                 self.support,
                 object,
                 key,
@@ -2597,9 +2586,9 @@ where
                         key,
                         value,
                     ),
-                    PropertyKey::Any(key) => {
+                    PropertyKey::Value(key) => {
                         self.editor
-                            .put_runtime_set_value_by_any(self.support, object, key, value)
+                            .put_runtime_set_value_by_value(self.support, object, key, value)
                     }
                 };
                 // TODO: remove
@@ -3872,9 +3861,9 @@ where
                         key,
                         false,
                     ),
-                    PropertyKey::Any(key) => {
+                    PropertyKey::Value(key) => {
                         self.editor
-                            .put_runtime_get_value_by_any(self.support, object, key, false)
+                            .put_runtime_get_value_by_value(self.support, object, key, false)
                     }
                 };
                 // TODO: remove
@@ -4425,7 +4414,7 @@ enum PropertyKey {
     Number(f64),
 
     // Runtime value w/ optional compile-time value
-    Any(AnyIr),
+    Value(Value2Ir),
 }
 
 impl From<Symbol> for PropertyKey {
@@ -4445,9 +4434,9 @@ impl From<f64> for PropertyKey {
     }
 }
 
-impl From<AnyIr> for PropertyKey {
-    fn from(value: AnyIr) -> Self {
-        Self::Any(value)
+impl From<Value2Ir> for PropertyKey {
+    fn from(value: Value2Ir) -> Self {
+        Self::Value(value)
     }
 }
 

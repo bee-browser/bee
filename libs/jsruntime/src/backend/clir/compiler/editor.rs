@@ -2450,17 +2450,15 @@ impl<'a> Editor<'a> {
         (StatusIr(self.builder.inst_results(call)[0]), Value2Ir(retv))
     }
 
-    pub fn put_runtime_get_value_by_any(
+    pub fn put_runtime_get_value_by_value(
         &mut self,
         support: &mut impl EditorSupport,
         object: ObjectIr,
-        key: AnyIr,
+        key: Value2Ir,
         strict: bool,
     ) -> (StatusIr, Value2Ir) {
-        let key2 = self.put_runtime_value_to_value2(support, key);
-
         logger::debug!(
-            event = "put_runtime_get_value_by_any",
+            event = "put_runtime_get_value_by_value",
             ?object,
             ?key,
             strict,
@@ -2469,12 +2467,12 @@ impl<'a> Editor<'a> {
             self.put_assert_non_null(
                 support,
                 object.0,
-                c"object passed to runtime_get_value_by_any() must be non-null",
+                c"object passed to runtime_get_value_by_value() must be non-null",
             );
-            self.put_assert_non_null(
+            self.put_assert_valid_value(
                 support,
-                key.0,
-                c"key passed to runtime_get_value_by_any() must be non-null",
+                key,
+                c"key passed to runtime_get_value_by_value() must be valid",
             );
         }
         let func = self
@@ -2482,7 +2480,7 @@ impl<'a> Editor<'a> {
             .import_runtime_get_value_by_value(support, self.builder.func);
         let strict = self.put_boolean(strict);
         let retv = self.put_get_retv_addr_of_callee_cc();
-        let args = [self.runtime(), object.0, key2.0, strict.0, retv];
+        let args = [self.runtime(), object.0, key.0, strict.0, retv];
         let call = self.builder.ins().call(func, &args);
         let retv = self.put_load_i64(retv, 0);
         (StatusIr(self.builder.inst_results(call)[0]), Value2Ir(retv))
@@ -2564,18 +2562,17 @@ impl<'a> Editor<'a> {
         (StatusIr(self.builder.inst_results(call)[0]), Value2Ir(retv))
     }
 
-    pub fn put_runtime_set_value_by_any(
+    pub fn put_runtime_set_value_by_value(
         &mut self,
         support: &mut impl EditorSupport,
         object: ObjectIr,
-        key: AnyIr,
+        key: Value2Ir,
         value: AnyIr,
     ) -> (StatusIr, Value2Ir) {
-        let key2 = self.put_runtime_value_to_value2(support, key);
         let value2 = self.put_runtime_value_to_value2(support, value);
 
         logger::debug!(
-            event = "put_runtime_set_value_by_any",
+            event = "put_runtime_set_value_by_value",
             ?object,
             ?key,
             ?value,
@@ -2584,24 +2581,24 @@ impl<'a> Editor<'a> {
             self.put_assert_non_null(
                 support,
                 object.0,
-                c"object passed to runtime_set_value_by_any() must be non-null",
+                c"object passed to runtime_set_value_by_value() must be non-null",
             );
-            self.put_assert_non_null(
+            self.put_assert_valid_value(
                 support,
-                key.0,
-                c"key passed to runtime_set_value_by_any() must be non-null",
+                key,
+                c"key passed to runtime_set_value_by_value() must be valid",
             );
             self.put_assert_non_null(
                 support,
                 value.0,
-                c"value passed to runtime_set_value_by_any() must be non-null",
+                c"value passed to runtime_set_value_by_value() must be non-null",
             );
         }
         let func = self
             .runtime_func_cache
             .import_runtime_set_value_by_value(support, self.builder.func);
         let retv = self.put_get_retv_addr_of_callee_cc();
-        let args = [self.runtime(), object.0, key2.0, value2.0, retv];
+        let args = [self.runtime(), object.0, key.0, value2.0, retv];
         let call = self.builder.ins().call(func, &args);
         let retv = self.put_load_i64(retv, 0);
         (StatusIr(self.builder.inst_results(call)[0]), Value2Ir(retv))
@@ -2710,18 +2707,17 @@ impl<'a> Editor<'a> {
         (StatusIr(self.builder.inst_results(call)[0]), Value2Ir(retv))
     }
 
-    pub fn put_runtime_create_data_property_by_any(
+    pub fn put_runtime_create_data_property_by_value(
         &mut self,
         support: &mut impl EditorSupport,
         object: ObjectIr,
-        key: AnyIr,
+        key: Value2Ir,
         value: AnyIr,
     ) -> (StatusIr, Value2Ir) {
-        let key2 = self.put_runtime_value_to_value2(support, key);
         let value2 = self.put_runtime_value_to_value2(support, value);
 
         logger::debug!(
-            event = "put_runtime_create_data_property_by_any",
+            event = "put_runtime_create_data_property_by_value",
             ?object,
             ?key,
             ?value,
@@ -2730,24 +2726,24 @@ impl<'a> Editor<'a> {
             self.put_assert_non_null(
                 support,
                 object.0,
-                c"object passed to runtime_create_data_property_by_any() must be non-null",
+                c"object passed to runtime_create_data_property_by_value() must be non-null",
             );
-            self.put_assert_non_null(
+            self.put_assert_valid_value(
                 support,
-                key.0,
-                c"key passed to runtime_create_data_property_by_any() must be non-null",
+                key,
+                c"key passed to runtime_create_data_property_by_value() must be valid",
             );
             self.put_assert_non_null(
                 support,
                 value.0,
-                c"value passed to runtime_create_data_property_by_any() must be non-null",
+                c"value passed to runtime_create_data_property_by_value() must be non-null",
             );
         }
         let func = self
             .runtime_func_cache
             .import_runtime_create_data_property_by_value(support, self.builder.func);
         let retv = self.put_get_retv_addr_of_callee_cc();
-        let args = [self.runtime(), object.0, key2.0, value2.0, retv];
+        let args = [self.runtime(), object.0, key.0, value2.0, retv];
         let call = self.builder.ins().call(func, &args);
         let retv = self.put_load_i64(retv, 0);
         (StatusIr(self.builder.inst_results(call)[0]), Value2Ir(retv))
