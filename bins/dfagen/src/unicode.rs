@@ -5,7 +5,6 @@ use std::sync::Arc;
 use serde::Deserialize;
 use serde::Serialize;
 use smallvec::SmallVec;
-use smallvec::smallvec;
 
 // macros
 
@@ -247,18 +246,18 @@ impl UnicodeSpan {
         UnicodeSpan::EMPTY
     }
 
-    pub fn exclude(&self, other: &Self) -> SmallVec<[Self; 2]> {
+    pub fn exclude(&self, other: &Self) -> SmallVec<Self, 2> {
         if self.is_empty() {
-            return smallvec![];
+            return Default::default();
         }
         if other.is_empty()
             || self.first_code_point() > other.last_code_point()
             || self.last_code_point() < other.first_code_point()
         {
             // No intersection.
-            return smallvec![self.clone()];
+            return SmallVec::from([self.clone()]);
         }
-        let mut remaining = smallvec![];
+        let mut remaining: SmallVec<Self, 2> = Default::default();
         if self.contains_code_point(other.first_code_point())
             && self.first_code_point() != other.first_code_point()
         {
@@ -799,50 +798,50 @@ mod tests {
 
     #[test]
     fn test_unicode_span_exclude() {
-        let expected: SmallVec<[UnicodeSpan; 2]> = smallvec![unicode_span!('2'..='7')];
+        let expected: SmallVec<UnicodeSpan, 2> = SmallVec::from([unicode_span!('2'..='7')]);
         assert_eq!(
             unicode_span!('2'..='7').exclude(&UnicodeSpan::EMPTY),
             expected
         );
-        let expected: SmallVec<[UnicodeSpan; 2]> = smallvec![];
+        let expected: SmallVec<UnicodeSpan, 2> = Default::default();
         assert_eq!(
             unicode_span!('2'..='7').exclude(&unicode_span!('2'..='7')),
             expected
         );
-        let expected: SmallVec<[UnicodeSpan; 2]> =
-            smallvec![unicode_span!('2'), unicode_span!('7')];
+        let expected: SmallVec<UnicodeSpan, 2> =
+            SmallVec::from([unicode_span!('2'), unicode_span!('7')]);
         assert_eq!(
             unicode_span!('2'..='7').exclude(&unicode_span!('3'..='6')),
             expected
         );
-        let expected: SmallVec<[UnicodeSpan; 2]> = smallvec![];
+        let expected: SmallVec<UnicodeSpan, 2> = Default::default();
         assert_eq!(
             unicode_span!('2'..='7').exclude(&unicode_span!('1'..='8')),
             expected
         );
-        let expected: SmallVec<[UnicodeSpan; 2]> = smallvec![unicode_span!('2'..='4')];
+        let expected: SmallVec<UnicodeSpan, 2> = SmallVec::from([unicode_span!('2'..='4')]);
         assert_eq!(
             unicode_span!('2'..='7').exclude(&unicode_span!('5'..='9')),
             expected
         );
-        let expected: SmallVec<[UnicodeSpan; 2]> = smallvec![unicode_span!('6'..='7')];
+        let expected: SmallVec<UnicodeSpan, 2> = SmallVec::from([unicode_span!('6'..='7')]);
         assert_eq!(
             unicode_span!('2'..='7').exclude(&unicode_span!('0'..='5')),
             expected
         );
-        let expected: SmallVec<[UnicodeSpan; 2]> = smallvec![unicode_span!('2'..='7')];
+        let expected: SmallVec<UnicodeSpan, 2> = SmallVec::from([unicode_span!('2'..='7')]);
         assert_eq!(
             unicode_span!('2'..='7').exclude(&unicode_span!('0'..='1')),
             expected
         );
-        let expected: SmallVec<[UnicodeSpan; 2]> = smallvec![unicode_span!('2'..='7')];
+        let expected: SmallVec<UnicodeSpan, 2> = SmallVec::from([unicode_span!('2'..='7')]);
         assert_eq!(
             unicode_span!('2'..='7').exclude(&unicode_span!('8'..='9')),
             expected
         );
-        let expected: SmallVec<[UnicodeSpan; 2]> = smallvec![];
+        let expected: SmallVec<UnicodeSpan, 2> = Default::default();
         assert_eq!(UnicodeSpan::EMPTY.exclude(&UnicodeSpan::EMPTY), expected);
-        let expected: SmallVec<[UnicodeSpan; 2]> = smallvec![];
+        let expected: SmallVec<UnicodeSpan, 2> = Default::default();
         assert_eq!(
             UnicodeSpan::EMPTY.exclude(&unicode_span!('2'..='7')),
             expected

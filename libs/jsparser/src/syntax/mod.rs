@@ -7,7 +7,6 @@ use std::ops::Range;
 
 use rustc_hash::FxHashMap;
 use smallvec::SmallVec;
-use smallvec::smallvec;
 
 use crate::Error;
 use crate::Location;
@@ -124,8 +123,8 @@ enum Detail {
     Block,
     Binding(DeclarationSemantics),
     BindingList(DeclarationSemantics),
-    LetDeclaration(#[allow(unused)] SmallVec<[Symbol; 4]>), // TODO: SS
-    ConstDeclaration(#[allow(unused)] SmallVec<[Symbol; 4]>), // TODO: SS
+    LetDeclaration(#[allow(unused)] SmallVec<Symbol, 4>), // TODO: SS
+    ConstDeclaration(#[allow(unused)] SmallVec<Symbol, 4>), // TODO: SS
     SingleNameBinding(Symbol, bool),
     BindingElement(BindingElement),
     CaseBlock,
@@ -135,7 +134,7 @@ enum Detail {
     CatchClause,
     FinallyClause,
     BlockStatement,
-    VariableStatement(#[allow(unused)] SmallVec<[Symbol; 4]>), // TODO: SS
+    VariableStatement(#[allow(unused)] SmallVec<Symbol, 4>), // TODO: SS
     EmptyStatement,
     ExpressionStatement,
     IfStatement,
@@ -154,7 +153,7 @@ enum Detail {
     TryStatement,
     DebuggerStatement,
     Declaration,
-    FormalParameters(SmallVec<[Symbol; 4]>),
+    FormalParameters(SmallVec<Symbol, 4>),
     ConciseBody,
     MethodDefinition(Symbol, MethodFlags),
     ClassDeclaration,
@@ -187,7 +186,7 @@ enum LabelledItem {
 
 #[derive(Debug)]
 struct DeclarationSemantics {
-    bound_names: SmallVec<[Symbol; 4]>,
+    bound_names: SmallVec<Symbol, 4>,
     has_initializer: bool,
 }
 
@@ -2841,7 +2840,7 @@ where
         self.replace(
             1,
             Detail::Binding(DeclarationSemantics {
-                bound_names: smallvec![symbol],
+                bound_names: SmallVec::from([symbol]),
                 has_initializer: HAS_INITIALIZER,
             }),
         );
@@ -2865,7 +2864,7 @@ where
         self.replace(
             2,
             Detail::Binding(DeclarationSemantics {
-                bound_names: smallvec![symbol],
+                bound_names: SmallVec::from([symbol]),
                 has_initializer: HAS_INITIALIZER,
             }),
         );
@@ -2913,7 +2912,7 @@ where
         self.replace(
             1,
             Detail::Binding(DeclarationSemantics {
-                bound_names: smallvec![symbol],
+                bound_names: SmallVec::from([symbol]),
                 has_initializer: HAS_INITIALIZER,
             }),
         );
@@ -2934,7 +2933,7 @@ where
         self.replace(
             2,
             Detail::Binding(DeclarationSemantics {
-                bound_names: smallvec![symbol],
+                bound_names: SmallVec::from([symbol]),
                 has_initializer: HAS_INITIALIZER,
             }),
         );
@@ -3664,7 +3663,7 @@ where
         let node_index = self.enqueue(Node::FormalParameters(0));
         let token_index = self.tokens.len();
         self.push(Syntax {
-            detail: Detail::FormalParameters(smallvec![]),
+            detail: Detail::FormalParameters(Default::default()),
             nodes_range: node_index..(node_index + 1),
             tokens_range: token_index..token_index,
             source_range: self.location.offset..self.location.offset,
@@ -3725,7 +3724,7 @@ where
         self.enqueue(Node::FormalParameter);
         let bound_names = match self.top().detail {
             Detail::BindingElement(ref binding) => match binding.kind {
-                BindingElementKind::SingleNameBinding(symbol) => smallvec![symbol],
+                BindingElementKind::SingleNameBinding(symbol) => SmallVec::from([symbol]),
             },
             _ => unreachable!(),
         };
@@ -3815,7 +3814,7 @@ where
         self.enqueue(Node::FormalParameter);
         self.enqueue(Node::FormalParameters(1));
         let bound_names = match self.top().detail {
-            Detail::BindingIdentifier(symbol) => smallvec![symbol],
+            Detail::BindingIdentifier(symbol) => SmallVec::from([symbol]),
             _ => unreachable!(),
         };
         self.replace(1, Detail::FormalParameters(bound_names));
