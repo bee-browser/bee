@@ -2867,8 +2867,8 @@ impl<'a> Editor<'a> {
             .ins()
             .iconst(ir::types::I32, class.name.id() as i64);
         let parent = match class.parent {
-            Some(parent) => parent.0,
-            None => self.put_nullptr(),
+            Some(parent) => parent,
+            None => self.put_const_value(Value2::NONE),
         };
         let num_elements = self
             .builder
@@ -2881,7 +2881,7 @@ impl<'a> Editor<'a> {
         let args = [
             self.runtime(),
             name,
-            parent,
+            parent.0,
             class.elements.0,
             num_elements,
             callee_cc,

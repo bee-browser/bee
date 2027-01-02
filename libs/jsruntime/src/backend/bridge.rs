@@ -907,15 +907,13 @@ pub(crate) extern "C" fn runtime_push_value<X>(
 pub(crate) extern "C" fn runtime_build_class<X>(
     runtime: &mut Runtime<X>,
     name: u32,
-    parent: *const Value,
+    parent: Value2,
     elements: *const ClassElement,
     num_elements: u16,
     cc: &mut CallContext,
 ) -> Status {
     logger::debug!(event = "runtime_build_class");
     let name = Symbol::from(name);
-    // SAFETY: XXX
-    let parent = unsafe { parent.as_ref() };
     // SAFETY: XXX
     let elements = unsafe { std::slice::from_raw_parts(elements, num_elements as usize) };
     let result = runtime.build_class(name, parent, elements, cc);

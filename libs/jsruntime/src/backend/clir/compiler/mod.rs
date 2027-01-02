@@ -901,8 +901,7 @@ where
 
     fn process_parent_class(&mut self) {
         let (operand, _) = self.dereference();
-        let parent = self.editor.put_alloc_any();
-        self.emit_store_operand_to_any(&operand, parent);
+        let parent = self.emit_operand_to_value2(operand);
         self.class_context_stack
             .last_mut()
             .unwrap()
@@ -4451,7 +4450,7 @@ impl From<Value2Ir> for PropertyKey {
 
 struct ClassContext {
     name: Symbol,
-    parent: Option<AnyIr>,
+    parent: Option<Value2Ir>,
     elements: ClassElementArrayIr,
     num_elements: u16,
 }
@@ -4466,7 +4465,7 @@ impl ClassContext {
         }
     }
 
-    fn set_parent(&mut self, parent: AnyIr) {
+    fn set_parent(&mut self, parent: Value2Ir) {
         debug_assert!(self.parent.is_none());
         self.parent = Some(parent);
     }

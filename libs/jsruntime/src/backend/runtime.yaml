@@ -287,7 +287,7 @@ functions:
       - name: name
         type: u32
       - name: parent
-        type: '*const Value'
+        type: 'Value2'
       - name: elements
         type: '*const ClassElement'
       - name: num_elements

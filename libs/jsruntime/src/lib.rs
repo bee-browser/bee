@@ -526,7 +526,7 @@ impl<X> Runtime<X> {
     fn build_class(
         &mut self,
         name: Symbol,
-        parent: Option<&Value>,
+        parent: Value2,
         elements: &[ClassElement],
         cc: &mut CallContext,
     ) -> Result<Value2, Value2> {
@@ -555,18 +555,19 @@ impl<X> Runtime<X> {
         };
 
         let (proto_parent, constructor_parent) = match parent {
-            None => (
+            Value2::NONE => (
                 Some(self.builtins.object_prototype),
                 self.builtins.function_prototype,
             ),
-            Some(Value::Null) => (None, self.builtins.function_prototype),
-            Some(Value::Object(parent)) if parent.is_constructor() => {
+            Value2::NULL => (None, self.builtins.function_prototype),
+            _ if parent.is_object() && parent.as_object().is_constructor() => {
+                let parent = parent.as_object();
                 let proto_parent = match parent.get_value(&Symbol::PROTOTYPE.into()) {
                     Some(Value2::NULL) => None,
                     Some(value) if value.is_object() => Some(value.as_object()),
                     _ => return Err(type_error!(self).into()),
                 };
-                (proto_parent, *parent)
+                (proto_parent, parent)
             }
             _ => return Err(type_error!(self).into()),
         };
