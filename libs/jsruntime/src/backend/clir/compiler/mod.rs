@@ -1459,7 +1459,10 @@ where
         let object = match operand {
             Operand::Closure(_) => unreachable!(),
             Operand::Object(object) => object, // IIFE
-            Operand::Any(value, ..) => self.emit_load_object_or_throw_type_error(value),
+            Operand::Any(value, ..) => {
+                let value = self.editor.put_runtime_value_to_value2(self.support, value);
+                self.emit_load_object_or_throw_type_error(value)
+            }
             _ => {
                 self.emit_throw_type_error();
                 self.operand_stack.push(Operand::Undefined); // TODO: dummy
@@ -1519,7 +1522,10 @@ where
         let constructor = match operand {
             Operand::Closure(_) => unreachable!(),
             Operand::Object(object) => object,
-            Operand::Any(value, ..) => self.emit_load_object_or_throw_type_error(value),
+            Operand::Any(value, ..) => {
+                let value = self.editor.put_runtime_value_to_value2(self.support, value);
+                self.emit_load_object_or_throw_type_error(value)
+            }
             _ => {
                 self.emit_throw_type_error();
                 self.operand_stack.push(Operand::Undefined); // TODO: dummy
@@ -2530,10 +2536,10 @@ where
                 self.emit_check_status_for_exception(status, retv);
             }
             Operand::VariableReference(symbol, locator) => {
-                let var = self.emit_get_variable(symbol, locator);
+                let value = self.emit_operand_to_value2(&rhs);
                 // TODO: throw a TypeError in the strict mode.
                 // auto* flags_ptr = CreateGetFlagsPtr(value_ptr);
-                self.emit_store_operand_to_any(&rhs, var);
+                self.emit_store_value_to_variable(value, symbol, locator);
             }
             Operand::PropertyReference(owner, key) => {
                 // TODO(refactor): reduce code clone
@@ -3611,10 +3617,12 @@ where
     fn perform_is_strictly_equal(&mut self, lhs: &Operand, rhs: &Operand) -> BooleanIr {
         logger::debug!(event = "create_is_strictly_equal", ?lhs, ?rhs);
         if let Operand::Any(lhs, ..) = lhs {
-            return self.perform_any_is_strictly_equal(*lhs, rhs);
+            let lhs = self.editor.put_runtime_value_to_value2(self.support, *lhs);
+            return self.perform_any_is_strictly_equal(lhs, rhs);
         }
         if let Operand::Any(rhs, ..) = rhs {
-            return self.perform_any_is_strictly_equal(*rhs, lhs);
+            let rhs = self.editor.put_runtime_value_to_value2(self.support, *rhs);
+            return self.perform_any_is_strictly_equal(rhs, lhs);
         }
         if std::mem::discriminant(lhs) != std::mem::discriminant(rhs) {
             return self.editor.put_boolean(false);
@@ -3639,23 +3647,16 @@ where
         }
     }
 
-    fn perform_any_is_strictly_equal(&mut self, lhs: AnyIr, rhs: &Operand) -> BooleanIr {
+    fn perform_any_is_strictly_equal(&mut self, lhs: Value2Ir, rhs: &Operand) -> BooleanIr {
         logger::debug!(event = "create_any_is_strictly_equal", ?lhs, ?rhs);
         match rhs {
-            Operand::Undefined => {
-                let lhs = self.editor.put_runtime_value_to_value2(self.support, lhs);
-                self.editor.put_is_undefined(lhs)
-            }
-            Operand::Null => {
-                let lhs = self.editor.put_runtime_value_to_value2(self.support, lhs);
-                self.editor.put_is_null(lhs)
-            }
+            Operand::Undefined => self.editor.put_is_undefined(lhs),
+            Operand::Null => self.editor.put_is_null(lhs),
             Operand::Boolean(rhs, ..) => self.perform_is_same_boolean(lhs, *rhs),
             Operand::Number(rhs, ..) => self.perform_is_same_number(lhs, *rhs),
             Operand::String(rhs, ..) => self.perform_is_same_string(lhs, *rhs),
             Operand::Object(rhs) => self.perform_is_same_object(lhs, *rhs),
             Operand::Any(rhs, ..) => {
-                let lhs = self.editor.put_runtime_value_to_value2(self.support, lhs);
                 let rhs = self.editor.put_runtime_value_to_value2(self.support, *rhs);
                 self.editor
                     .put_runtime_is_strictly_equal(self.support, lhs, rhs)
@@ -3668,10 +3669,7 @@ where
         }
     }
 
-    fn perform_is_same_boolean(&mut self, value: AnyIr, boolean: BooleanIr) -> BooleanIr {
-        // TODO: remove
-        let value = self.editor.put_runtime_value_to_value2(self.support, value);
-
+    fn perform_is_same_boolean(&mut self, value: Value2Ir, boolean: BooleanIr) -> BooleanIr {
         let then_block = self.editor.create_block();
         let else_block = self.editor.create_block();
         let merge_block = self.editor.create_block_with_i8();
@@ -3695,10 +3693,7 @@ where
         BooleanIr(self.editor.get_block_param(merge_block, 0))
     }
 
-    fn perform_is_same_number(&mut self, value: AnyIr, number: NumberIr) -> BooleanIr {
-        // TODO: remove
-        let value = self.editor.put_runtime_value_to_value2(self.support, value);
-
+    fn perform_is_same_number(&mut self, value: Value2Ir, number: NumberIr) -> BooleanIr {
         let then_block = self.editor.create_block();
         let else_block = self.editor.create_block();
         let merge_block = self.editor.create_block_with_i8();
@@ -3722,9 +3717,7 @@ where
         BooleanIr(self.editor.get_block_param(merge_block, 0))
     }
 
-    fn perform_is_same_string(&mut self, value: AnyIr, string: StringIr) -> BooleanIr {
-        let value = self.editor.put_runtime_value_to_value2(self.support, value);
-
+    fn perform_is_same_string(&mut self, value: Value2Ir, string: StringIr) -> BooleanIr {
         let then_block = self.editor.create_block();
         let else_block = self.editor.create_block();
         let merge_block = self.editor.create_block_with_i8();
@@ -3748,10 +3741,7 @@ where
         BooleanIr(self.editor.get_block_param(merge_block, 0))
     }
 
-    fn perform_is_same_object(&mut self, value: AnyIr, object: ObjectIr) -> BooleanIr {
-        // TODO: remove
-        let value = self.editor.put_runtime_value_to_value2(self.support, value);
-
+    fn perform_is_same_object(&mut self, value: Value2Ir, object: ObjectIr) -> BooleanIr {
         let then_block = self.editor.create_block();
         let else_block = self.editor.create_block();
         let merge_block = self.editor.create_block_with_i8();
@@ -3803,7 +3793,11 @@ where
                 let value = self.emit_get_variable(symbol, locator);
                 self.emit_check_none(value);
                 // TODO(pref): compile-time evaluation
-                (Operand::Any(value, None), None)
+                // TODO: remove
+                let v = self.emit_create_any();
+                self.editor
+                    .put_runtime_value2_to_value(self.support, value, v);
+                (Operand::Any(v, None), None)
             }
             Operand::PropertyReference(owner, key) => {
                 let object = match self.perform_owner_to_object(&owner) {
@@ -3860,11 +3854,8 @@ where
         }
     }
 
-    fn emit_check_none(&mut self, value: AnyIr) {
+    fn emit_check_none(&mut self, value: Value2Ir) {
         logger::debug!(event = "emit_check_none", ?value);
-
-        // TODO: remove
-        let value = self.editor.put_runtime_value_to_value2(self.support, value);
 
         let then_block = self.editor.create_block();
         let merge_block = self.editor.create_block();
@@ -3983,20 +3974,49 @@ where
 
     // instructions
 
-    fn emit_get_variable(&mut self, symbol: Symbol, locator: Locator) -> AnyIr {
+    fn emit_get_variable(&mut self, symbol: Symbol, locator: Locator) -> Value2Ir {
         logger::debug!(event = "emit_get_variable", ?symbol, ?locator);
         match locator {
-            Locator::Param(index) => self.get_param(index),
-            Locator::Local(index) => self.get_local(index),
-            Locator::Capture(index) => self.editor.put_load_captured_value(index),
-            Locator::Global => {
-                let value = self.emit_get_global_variable(symbol);
-                // TODO: remove
-                let v = self.emit_create_any();
-                self.editor
-                    .put_runtime_value2_to_value(self.support, value, v);
-                v
+            Locator::Param(index) => {
+                let v = self.get_param(index);
+                self.editor.put_runtime_value_to_value2(self.support, v)
             }
+            Locator::Local(index) => {
+                let v = self.get_local(index);
+                self.editor.put_runtime_value_to_value2(self.support, v)
+            }
+            Locator::Capture(index) => {
+                let v = self.editor.put_load_captured_value(index);
+                self.editor.put_runtime_value_to_value2(self.support, v)
+            }
+            Locator::Global => self.emit_get_global_variable(symbol),
+        }
+    }
+
+    fn emit_store_value_to_variable(&mut self, value: Value2Ir, symbol: Symbol, locator: Locator) {
+        logger::debug!(
+            event = "emit_store_value_to_variable",
+            ?value,
+            ?symbol,
+            ?locator
+        );
+        match locator {
+            Locator::Param(index) => {
+                let param = self.get_param(index);
+                self.editor
+                    .put_runtime_value2_to_value(self.support, value, param);
+            }
+            Locator::Local(index) => {
+                let local = self.get_local(index);
+                self.editor
+                    .put_runtime_value2_to_value(self.support, value, local);
+            }
+            Locator::Capture(index) => {
+                let captured = self.editor.put_load_captured_value(index);
+                self.editor
+                    .put_runtime_value2_to_value(self.support, value, captured);
+            }
+            Locator::Global => self.emit_store_value_to_global(value, symbol),
         }
     }
 
@@ -4040,6 +4060,18 @@ where
         value
     }
 
+    fn emit_store_value_to_global(&mut self, value: Value2Ir, key: Symbol) {
+        logger::debug!(event = "emit_store_value_to_global", ?value, ?key);
+        let global_object = self.support.global_object();
+        let object = self.editor.put_object(global_object.as_addr());
+
+        // TODO: strict mode
+        let (status, retv) =
+            self.editor
+                .put_runtime_set_value_by_symbol(self.support, object, key, value);
+        self.emit_check_status_for_exception(status, retv);
+    }
+
     fn emit_throw_type_error_if_class_constructor(&mut self, object: ObjectIr) {
         logger::debug!(
             event = "emit_throw_type_error_if_class_constructor",
@@ -4061,11 +4093,8 @@ where
         self.editor.switch_to_block(end_block);
     }
 
-    fn emit_load_object_or_throw_type_error(&mut self, value: AnyIr) -> ObjectIr {
+    fn emit_load_object_or_throw_type_error(&mut self, value: Value2Ir) -> ObjectIr {
         logger::debug!(event = "emit_load_object_or_throw_type_error", ?value);
-
-        // TODO: remove
-        let value = self.editor.put_runtime_value_to_value2(self.support, value);
 
         let then_block = self.editor.create_block();
         let else_block = self.editor.create_block();
