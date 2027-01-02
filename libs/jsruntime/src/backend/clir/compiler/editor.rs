@@ -830,7 +830,7 @@ impl<'a> Editor<'a> {
             .call_indirect(self.lambda_sig, call_stub.0, args);
         (
             StatusIr(self.builder.inst_results(call)[0]),
-            self.put_get_retv_from_callee_cc(),
+            self.put_load_retv_from_callee_cc(),
         )
     }
 
@@ -964,7 +964,7 @@ impl<'a> Editor<'a> {
 
     // call context
 
-    pub fn put_get_retv_from_callee_cc(&mut self) -> Value2Ir {
+    pub fn put_load_retv_from_callee_cc(&mut self) -> Value2Ir {
         const OFFSET: i32 = CallContext::RETV_OFFSET as i32;
         Value2Ir(self.builder.ins().stack_load(
             self.addr_type,
@@ -972,6 +972,13 @@ impl<'a> Editor<'a> {
             self.callee_cc,
             OFFSET,
         ))
+    }
+
+    pub fn put_get_retv_addr_of_callee_cc(&mut self) -> ir::Value {
+        const OFFSET: i32 = CallContext::RETV_OFFSET as i32;
+        self.builder
+            .ins()
+            .stack_addr(self.addr_type, self.callee_cc, OFFSET)
     }
 
     pub fn put_clear_new_target_of_callee_cc(&mut self) {
@@ -1981,8 +1988,7 @@ impl<'a> Editor<'a> {
         &mut self,
         support: &mut impl EditorSupport,
         any: AnyIr,
-        retv: AnyIr,
-    ) -> StatusIr {
+    ) -> (StatusIr, Value2Ir) {
         let value2 = self.put_runtime_value_to_value2(support, any);
 
         logger::debug!(event = "put_runtime_to_object", ?any);
@@ -1996,9 +2002,11 @@ impl<'a> Editor<'a> {
         let func = self
             .runtime_func_cache
             .import_runtime_to_object(support, self.builder.func);
-        let args = [self.runtime(), value2.0, retv.0];
+        let retv = self.put_get_retv_addr_of_callee_cc();
+        let args = [self.runtime(), value2.0, retv];
         let call = self.builder.ins().call(func, &args);
-        StatusIr(self.builder.inst_results(call)[0])
+        let retv = self.put_load_i64(retv, 0);
+        (StatusIr(self.builder.inst_results(call)[0]), Value2Ir(retv))
     }
 
     // 7.1.6 ToInt32 ( argument )
@@ -2145,12 +2153,11 @@ impl<'a> Editor<'a> {
         support: &mut impl EditorSupport,
         value: AnyIr,
         target: AnyIr,
-        retv: AnyIr,
-    ) -> StatusIr {
+    ) -> (StatusIr, Value2Ir) {
         let value2 = self.put_runtime_value_to_value2(support, value);
         let target2 = self.put_runtime_value_to_value2(support, target);
 
-        logger::debug!(event = "put_runtime_instanceof", ?value, ?target, ?retv);
+        logger::debug!(event = "put_runtime_instanceof", ?value, ?target);
         if self.runtime_assert_enabled {
             self.put_assert_non_null(
                 support,
@@ -2166,9 +2173,11 @@ impl<'a> Editor<'a> {
         let func = self
             .runtime_func_cache
             .import_runtime_instanceof(support, self.builder.func);
-        let args = [self.runtime(), value2.0, target2.0, retv.0];
+        let retv = self.put_get_retv_addr_of_callee_cc();
+        let args = [self.runtime(), value2.0, target2.0, retv];
         let call = self.builder.ins().call(func, &args);
-        StatusIr(self.builder.inst_results(call)[0])
+        let retv = self.put_load_i64(retv, 0);
+        (StatusIr(self.builder.inst_results(call)[0]), Value2Ir(retv))
     }
 
     pub fn put_runtime_create_string(
@@ -2383,14 +2392,12 @@ impl<'a> Editor<'a> {
         object: ObjectIr,
         key: Symbol,
         strict: bool,
-        retv: AnyIr,
-    ) -> StatusIr {
+    ) -> (StatusIr, Value2Ir) {
         logger::debug!(
             event = "put_runtime_get_value_by_symbol",
             ?object,
             ?key,
             strict,
-            ?retv,
         );
         if self.runtime_assert_enabled {
             self.put_assert_non_null(
@@ -2404,9 +2411,11 @@ impl<'a> Editor<'a> {
             .import_runtime_get_value_by_symbol(support, self.builder.func);
         let key = self.builder.ins().iconst(ir::types::I32, key.id() as i64);
         let strict = self.put_boolean(strict);
-        let args = [self.runtime(), object.0, key, strict.0, retv.0];
+        let retv = self.put_get_retv_addr_of_callee_cc();
+        let args = [self.runtime(), object.0, key, strict.0, retv];
         let call = self.builder.ins().call(func, &args);
-        StatusIr(self.builder.inst_results(call)[0])
+        let retv = self.put_load_i64(retv, 0);
+        (StatusIr(self.builder.inst_results(call)[0]), Value2Ir(retv))
     }
 
     pub fn put_runtime_get_value_by_number(
@@ -2415,14 +2424,12 @@ impl<'a> Editor<'a> {
         object: ObjectIr,
         key: f64,
         strict: bool,
-        retv: AnyIr,
-    ) -> StatusIr {
+    ) -> (StatusIr, Value2Ir) {
         logger::debug!(
             event = "put_runtime_get_value_by_number",
             ?object,
             key,
             strict,
-            ?retv,
         );
         if self.runtime_assert_enabled {
             self.put_assert_non_null(
@@ -2436,9 +2443,11 @@ impl<'a> Editor<'a> {
             .import_runtime_get_value_by_number(support, self.builder.func);
         let key = self.put_number(key);
         let strict = self.put_boolean(strict);
-        let args = [self.runtime(), object.0, key.0, strict.0, retv.0];
+        let retv = self.put_get_retv_addr_of_callee_cc();
+        let args = [self.runtime(), object.0, key.0, strict.0, retv];
         let call = self.builder.ins().call(func, &args);
-        StatusIr(self.builder.inst_results(call)[0])
+        let retv = self.put_load_i64(retv, 0);
+        (StatusIr(self.builder.inst_results(call)[0]), Value2Ir(retv))
     }
 
     pub fn put_runtime_get_value_by_any(
@@ -2447,8 +2456,7 @@ impl<'a> Editor<'a> {
         object: ObjectIr,
         key: AnyIr,
         strict: bool,
-        retv: AnyIr,
-    ) -> StatusIr {
+    ) -> (StatusIr, Value2Ir) {
         let key2 = self.put_runtime_value_to_value2(support, key);
 
         logger::debug!(
@@ -2456,7 +2464,6 @@ impl<'a> Editor<'a> {
             ?object,
             ?key,
             strict,
-            ?retv,
         );
         if self.runtime_assert_enabled {
             self.put_assert_non_null(
@@ -2474,9 +2481,11 @@ impl<'a> Editor<'a> {
             .runtime_func_cache
             .import_runtime_get_value_by_value(support, self.builder.func);
         let strict = self.put_boolean(strict);
-        let args = [self.runtime(), object.0, key2.0, strict.0, retv.0];
+        let retv = self.put_get_retv_addr_of_callee_cc();
+        let args = [self.runtime(), object.0, key2.0, strict.0, retv];
         let call = self.builder.ins().call(func, &args);
-        StatusIr(self.builder.inst_results(call)[0])
+        let retv = self.put_load_i64(retv, 0);
+        (StatusIr(self.builder.inst_results(call)[0]), Value2Ir(retv))
     }
 
     pub fn put_runtime_set_value_by_symbol(
@@ -2485,8 +2494,7 @@ impl<'a> Editor<'a> {
         object: ObjectIr,
         key: Symbol,
         value: AnyIr,
-        retv: AnyIr,
-    ) -> StatusIr {
+    ) -> (StatusIr, Value2Ir) {
         let value2 = self.put_runtime_value_to_value2(support, value);
 
         logger::debug!(
@@ -2494,7 +2502,6 @@ impl<'a> Editor<'a> {
             ?object,
             ?key,
             ?value,
-            ?retv,
         );
         if self.runtime_assert_enabled {
             self.put_assert_non_null(
@@ -2512,9 +2519,11 @@ impl<'a> Editor<'a> {
             .runtime_func_cache
             .import_runtime_set_value_by_symbol(support, self.builder.func);
         let key = self.builder.ins().iconst(ir::types::I32, key.id() as i64);
-        let args = [self.runtime(), object.0, key, value2.0, retv.0];
+        let retv = self.put_get_retv_addr_of_callee_cc();
+        let args = [self.runtime(), object.0, key, value2.0, retv];
         let call = self.builder.ins().call(func, &args);
-        StatusIr(self.builder.inst_results(call)[0])
+        let retv = self.put_load_i64(retv, 0);
+        (StatusIr(self.builder.inst_results(call)[0]), Value2Ir(retv))
     }
 
     pub fn put_runtime_set_value_by_number(
@@ -2523,8 +2532,7 @@ impl<'a> Editor<'a> {
         object: ObjectIr,
         key: f64,
         value: AnyIr,
-        retv: AnyIr,
-    ) -> StatusIr {
+    ) -> (StatusIr, Value2Ir) {
         let value2 = self.put_runtime_value_to_value2(support, value);
 
         logger::debug!(
@@ -2532,7 +2540,6 @@ impl<'a> Editor<'a> {
             ?object,
             key,
             ?value,
-            ?retv,
         );
         if self.runtime_assert_enabled {
             self.put_assert_non_null(
@@ -2550,9 +2557,11 @@ impl<'a> Editor<'a> {
             .runtime_func_cache
             .import_runtime_set_value_by_number(support, self.builder.func);
         let key = self.builder.ins().f64const(key);
-        let args = [self.runtime(), object.0, key, value2.0, retv.0];
+        let retv = self.put_get_retv_addr_of_callee_cc();
+        let args = [self.runtime(), object.0, key, value2.0, retv];
         let call = self.builder.ins().call(func, &args);
-        StatusIr(self.builder.inst_results(call)[0])
+        let retv = self.put_load_i64(retv, 0);
+        (StatusIr(self.builder.inst_results(call)[0]), Value2Ir(retv))
     }
 
     pub fn put_runtime_set_value_by_any(
@@ -2561,8 +2570,7 @@ impl<'a> Editor<'a> {
         object: ObjectIr,
         key: AnyIr,
         value: AnyIr,
-        retv: AnyIr,
-    ) -> StatusIr {
+    ) -> (StatusIr, Value2Ir) {
         let key2 = self.put_runtime_value_to_value2(support, key);
         let value2 = self.put_runtime_value_to_value2(support, value);
 
@@ -2571,7 +2579,6 @@ impl<'a> Editor<'a> {
             ?object,
             ?key,
             ?value,
-            ?retv,
         );
         if self.runtime_assert_enabled {
             self.put_assert_non_null(
@@ -2593,9 +2600,11 @@ impl<'a> Editor<'a> {
         let func = self
             .runtime_func_cache
             .import_runtime_set_value_by_value(support, self.builder.func);
-        let args = [self.runtime(), object.0, key2.0, value2.0, retv.0];
+        let retv = self.put_get_retv_addr_of_callee_cc();
+        let args = [self.runtime(), object.0, key2.0, value2.0, retv];
         let call = self.builder.ins().call(func, &args);
-        StatusIr(self.builder.inst_results(call)[0])
+        let retv = self.put_load_i64(retv, 0);
+        (StatusIr(self.builder.inst_results(call)[0]), Value2Ir(retv))
     }
 
     pub fn put_runtime_concat_strings(
@@ -2631,8 +2640,7 @@ impl<'a> Editor<'a> {
         object: ObjectIr,
         key: Symbol,
         value: AnyIr,
-        retv: AnyIr,
-    ) -> StatusIr {
+    ) -> (StatusIr, Value2Ir) {
         let value2 = self.put_runtime_value_to_value2(support, value);
 
         logger::debug!(
@@ -2640,7 +2648,6 @@ impl<'a> Editor<'a> {
             ?object,
             ?key,
             ?value,
-            ?retv
         );
         if self.runtime_assert_enabled {
             self.put_assert_non_null(
@@ -2653,19 +2660,16 @@ impl<'a> Editor<'a> {
                 value.0,
                 c"value passed to runtime_create_data_property_by_symbol() must be non-null",
             );
-            self.put_assert_non_null(
-                support,
-                retv.0,
-                c"retv passed to runtime_create_data_property_by_symbol() must be non-null",
-            );
         }
         let func = self
             .runtime_func_cache
             .import_runtime_create_data_property_by_symbol(support, self.builder.func);
         let key = self.builder.ins().iconst(ir::types::I32, key.id() as i64);
-        let args = [self.runtime(), object.0, key, value2.0, retv.0];
+        let retv = self.put_get_retv_addr_of_callee_cc();
+        let args = [self.runtime(), object.0, key, value2.0, retv];
         let call = self.builder.ins().call(func, &args);
-        StatusIr(self.builder.inst_results(call)[0])
+        let retv = self.put_load_i64(retv, 0);
+        (StatusIr(self.builder.inst_results(call)[0]), Value2Ir(retv))
     }
 
     pub fn put_runtime_create_data_property_by_number(
@@ -2674,8 +2678,7 @@ impl<'a> Editor<'a> {
         object: ObjectIr,
         key: f64,
         value: AnyIr,
-        retv: AnyIr,
-    ) -> StatusIr {
+    ) -> (StatusIr, Value2Ir) {
         let value2 = self.put_runtime_value_to_value2(support, value);
 
         logger::debug!(
@@ -2683,7 +2686,6 @@ impl<'a> Editor<'a> {
             ?object,
             key,
             ?value,
-            ?retv
         );
         if self.runtime_assert_enabled {
             self.put_assert_non_null(
@@ -2696,19 +2698,16 @@ impl<'a> Editor<'a> {
                 value.0,
                 c"value passed to runtime_create_data_property_by_number() must be non-null",
             );
-            self.put_assert_non_null(
-                support,
-                retv.0,
-                c"retv passed to runtime_create_data_property_by_number() must be non-null",
-            );
         }
         let func = self
             .runtime_func_cache
             .import_runtime_create_data_property_by_number(support, self.builder.func);
         let key = self.put_number(key);
-        let args = [self.runtime(), object.0, key.0, value2.0, retv.0];
+        let retv = self.put_get_retv_addr_of_callee_cc();
+        let args = [self.runtime(), object.0, key.0, value2.0, retv];
         let call = self.builder.ins().call(func, &args);
-        StatusIr(self.builder.inst_results(call)[0])
+        let retv = self.put_load_i64(retv, 0);
+        (StatusIr(self.builder.inst_results(call)[0]), Value2Ir(retv))
     }
 
     pub fn put_runtime_create_data_property_by_any(
@@ -2717,8 +2716,7 @@ impl<'a> Editor<'a> {
         object: ObjectIr,
         key: AnyIr,
         value: AnyIr,
-        retv: AnyIr,
-    ) -> StatusIr {
+    ) -> (StatusIr, Value2Ir) {
         let key2 = self.put_runtime_value_to_value2(support, key);
         let value2 = self.put_runtime_value_to_value2(support, value);
 
@@ -2727,7 +2725,6 @@ impl<'a> Editor<'a> {
             ?object,
             ?key,
             ?value,
-            ?retv
         );
         if self.runtime_assert_enabled {
             self.put_assert_non_null(
@@ -2745,18 +2742,15 @@ impl<'a> Editor<'a> {
                 value.0,
                 c"value passed to runtime_create_data_property_by_any() must be non-null",
             );
-            self.put_assert_non_null(
-                support,
-                retv.0,
-                c"retv passed to runtime_create_data_property_by_any() must be non-null",
-            );
         }
         let func = self
             .runtime_func_cache
             .import_runtime_create_data_property_by_value(support, self.builder.func);
-        let args = [self.runtime(), object.0, key2.0, value2.0, retv.0];
+        let retv = self.put_get_retv_addr_of_callee_cc();
+        let args = [self.runtime(), object.0, key2.0, value2.0, retv];
         let call = self.builder.ins().call(func, &args);
-        StatusIr(self.builder.inst_results(call)[0])
+        let retv = self.put_load_i64(retv, 0);
+        (StatusIr(self.builder.inst_results(call)[0]), Value2Ir(retv))
     }
 
     pub fn put_runtime_copy_data_properties(
@@ -2764,16 +2758,10 @@ impl<'a> Editor<'a> {
         support: &mut impl EditorSupport,
         target: ObjectIr,
         source: AnyIr,
-        retv: AnyIr,
-    ) -> StatusIr {
+    ) -> (StatusIr, Value2Ir) {
         let source2 = self.put_runtime_value_to_value2(support, source);
 
-        logger::debug!(
-            event = "put_runtime_copy_data_properties",
-            ?target,
-            ?source,
-            ?retv
-        );
+        logger::debug!(event = "put_runtime_copy_data_properties", ?target, ?source,);
         if self.runtime_assert_enabled {
             self.put_assert_non_null(
                 support,
@@ -2785,18 +2773,15 @@ impl<'a> Editor<'a> {
                 source.0,
                 c"source passed to runtime_copy_data_properties() must be non-null",
             );
-            self.put_assert_non_null(
-                support,
-                retv.0,
-                c"retv passed to runtime_copy_data_properties() must be non-null",
-            );
         }
         let func = self
             .runtime_func_cache
             .import_runtime_copy_data_properties(support, self.builder.func);
-        let args = [self.runtime(), target.0, source2.0, retv.0];
+        let retv = self.put_get_retv_addr_of_callee_cc();
+        let args = [self.runtime(), target.0, source2.0, retv];
         let call = self.builder.ins().call(func, &args);
-        StatusIr(self.builder.inst_results(call)[0])
+        let retv = self.put_load_i64(retv, 0);
+        (StatusIr(self.builder.inst_results(call)[0]), Value2Ir(retv))
     }
 
     pub fn put_runtime_push_array_element(
@@ -2804,16 +2789,10 @@ impl<'a> Editor<'a> {
         support: &mut impl EditorSupport,
         target: ObjectIr,
         value: AnyIr,
-        retv: AnyIr,
-    ) -> StatusIr {
+    ) -> (StatusIr, Value2Ir) {
         let value2 = self.put_runtime_value_to_value2(support, value);
 
-        logger::debug!(
-            event = "put_runtime_push_array_element",
-            ?target,
-            ?value,
-            ?retv
-        );
+        logger::debug!(event = "put_runtime_push_array_element", ?target, ?value,);
         if self.runtime_assert_enabled {
             self.put_assert_non_null(
                 support,
@@ -2825,26 +2804,22 @@ impl<'a> Editor<'a> {
                 value.0,
                 c"source passed to runtime_push_array_element() must be non-null",
             );
-            self.put_assert_non_null(
-                support,
-                retv.0,
-                c"retv passed to runtime_push_array_element() must be non-null",
-            );
         }
         let func = self
             .runtime_func_cache
             .import_runtime_push_value(support, self.builder.func);
-        let args = [self.runtime(), target.0, value2.0, retv.0];
+        let retv = self.put_get_retv_addr_of_callee_cc();
+        let args = [self.runtime(), target.0, value2.0, retv];
         let call = self.builder.ins().call(func, &args);
-        StatusIr(self.builder.inst_results(call)[0])
+        let retv = self.put_load_i64(retv, 0);
+        (StatusIr(self.builder.inst_results(call)[0]), Value2Ir(retv))
     }
 
     pub fn put_runtime_build_class(
         &mut self,
         support: &mut impl EditorSupport,
         class: &ClassContext,
-        retv: AnyIr,
-    ) -> StatusIr {
+    ) -> (StatusIr, Value2Ir) {
         logger::debug!(
             event = "put_runtime_build_class",
             ?class.name,
@@ -2885,10 +2860,10 @@ impl<'a> Editor<'a> {
             class.elements.0,
             num_elements,
             callee_cc,
-            retv.0,
         ];
         let call = self.builder.ins().call(func, &args);
-        StatusIr(self.builder.inst_results(call)[0])
+        let retv = self.put_load_i64(callee_cc, 0);
+        (StatusIr(self.builder.inst_results(call)[0]), Value2Ir(retv))
     }
 
     pub fn put_runtime_construct(
@@ -2896,8 +2871,7 @@ impl<'a> Editor<'a> {
         support: &mut impl EditorSupport,
         constructor: ObjectIr,
         new_target: ObjectIr,
-        retv: AnyIr,
-    ) -> StatusIr {
+    ) -> (StatusIr, Value2Ir) {
         logger::debug!(event = "put_runtime_construct", ?constructor, ?new_target);
         if self.runtime_assert_enabled {
             self.put_assert_non_null(
@@ -2918,15 +2892,10 @@ impl<'a> Editor<'a> {
             .builder
             .ins()
             .stack_addr(self.addr_type, self.callee_cc, 0);
-        let args = [
-            self.runtime(),
-            constructor.0,
-            new_target.0,
-            callee_cc,
-            retv.0,
-        ];
+        let args = [self.runtime(), constructor.0, new_target.0, callee_cc];
         let call = self.builder.ins().call(func, &args);
-        StatusIr(self.builder.inst_results(call)[0])
+        let retv = self.put_load_i64(callee_cc, 0);
+        (StatusIr(self.builder.inst_results(call)[0]), Value2Ir(retv))
     }
 
     pub fn put_runtime_initialize_instance_elements(
@@ -2934,8 +2903,7 @@ impl<'a> Editor<'a> {
         support: &mut impl EditorSupport,
         object: ObjectIr,
         constructor: ObjectIr,
-        retv: AnyIr,
-    ) -> StatusIr {
+    ) -> (StatusIr, Value2Ir) {
         logger::debug!(
             event = "put_runtime_initialize_instance_elements",
             ?object,
@@ -2948,9 +2916,10 @@ impl<'a> Editor<'a> {
             .builder
             .ins()
             .stack_addr(self.addr_type, self.callee_cc, 0);
-        let args = [self.runtime(), callee_cc, object.0, constructor.0, retv.0];
+        let args = [self.runtime(), callee_cc, object.0, constructor.0];
         let call = self.builder.ins().call(func, &args);
-        StatusIr(self.builder.inst_results(call)[0])
+        let retv = self.put_load_i64(callee_cc, 0);
+        (StatusIr(self.builder.inst_results(call)[0]), Value2Ir(retv))
     }
 
     pub fn put_runtime_panic(&mut self, support: &mut impl EditorSupport, msg: &'static CStr) {

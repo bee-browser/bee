@@ -15,7 +15,6 @@ use crate::types::Lambda;
 use crate::types::Object;
 use crate::types::Promise;
 use crate::types::PropertyKey;
-use crate::types::ReturnValue;
 use crate::types::Status;
 use crate::types::String;
 use crate::types::Value;
@@ -362,7 +361,7 @@ impl<X> Runtime<X> {
 pub(crate) extern "C" fn runtime_to_object<X>(
     runtime: &mut Runtime<X>,
     value: Value2,
-    retv: &mut Value,
+    retv: &mut Value2,
 ) -> Status {
     logger::debug!(event = "runtime_to_object", ?value);
     match runtime.value_to_object(value) {
@@ -371,7 +370,7 @@ pub(crate) extern "C" fn runtime_to_object<X>(
             Status::Normal
         }
         Err(err) => {
-            *retv = runtime.create_exception(err).into();
+            *retv = runtime.create_exception(err);
             Status::Exception
         }
     }
@@ -502,7 +501,7 @@ pub(crate) extern "C" fn runtime_instanceof<X>(
     runtime: &mut Runtime<X>,
     value: Value2,
     target: Value2,
-    retv: &mut Value,
+    retv: &mut Value2,
 ) -> Status {
     debug_assert!(value.is_valid());
     debug_assert!(target.is_valid());
@@ -512,7 +511,7 @@ pub(crate) extern "C" fn runtime_instanceof<X>(
             Status::Normal
         }
         Err(err) => {
-            *retv = runtime.create_exception(err).into();
+            *retv = runtime.create_exception(err);
             Status::Exception
         }
     }
@@ -629,7 +628,7 @@ pub(crate) extern "C" fn runtime_get_value_by_symbol<X>(
     object: *mut Object,
     key: u32,
     strict: bool,
-    retv: &mut Value,
+    retv: &mut Value2,
 ) -> Status {
     let object = into_object!(object);
 
@@ -638,7 +637,7 @@ pub(crate) extern "C" fn runtime_get_value_by_symbol<X>(
 
     match object.get_value(&key) {
         Some(v) => {
-            *retv = v.into();
+            *retv = v;
             Status::Normal
         }
         None if strict => {
@@ -646,7 +645,7 @@ pub(crate) extern "C" fn runtime_get_value_by_symbol<X>(
             Status::Exception
         }
         None => {
-            *retv = Value::Undefined;
+            *retv = Value2::UNDEFINED;
             Status::Normal
         }
     }
@@ -657,7 +656,7 @@ pub(crate) extern "C" fn runtime_get_value_by_number<X>(
     object: *mut Object,
     key: f64,
     strict: bool,
-    retv: &mut Value,
+    retv: &mut Value2,
 ) -> Status {
     let object = into_object!(object);
 
@@ -666,7 +665,7 @@ pub(crate) extern "C" fn runtime_get_value_by_number<X>(
 
     match object.get_value(&key) {
         Some(v) => {
-            *retv = v.into();
+            *retv = v;
             Status::Normal
         }
         None if strict => {
@@ -674,7 +673,7 @@ pub(crate) extern "C" fn runtime_get_value_by_number<X>(
             Status::Exception
         }
         None => {
-            *retv = Value::Undefined;
+            *retv = Value2::UNDEFINED;
             Status::Normal
         }
     }
@@ -685,20 +684,20 @@ pub(crate) extern "C" fn runtime_get_value_by_value<X>(
     object: *mut Object,
     key: Value2,
     strict: bool,
-    retv: &mut Value,
+    retv: &mut Value2,
 ) -> Status {
     let object = into_object!(object);
     let key = match runtime.make_property_key(key) {
         Ok(key) => key,
         Err(err) => {
-            *retv = runtime.create_exception(err).into();
+            *retv = runtime.create_exception(err);
             return Status::Exception;
         }
     };
 
     match object.get_value(&key) {
         Some(v) => {
-            *retv = v.into();
+            *retv = v;
             Status::Normal
         }
         None if strict => {
@@ -706,7 +705,7 @@ pub(crate) extern "C" fn runtime_get_value_by_value<X>(
             Status::Exception
         }
         None => {
-            *retv = Value::Undefined;
+            *retv = Value2::UNDEFINED;
             Status::Normal
         }
     }
@@ -717,12 +716,13 @@ pub(crate) extern "C" fn runtime_set_value_by_symbol<X>(
     object: *mut Object,
     key: u32,
     value: Value2,
-    _retv: &mut Value,
+    retv: &mut Value2,
 ) -> Status {
     let object = into_object!(object);
     debug_assert_ne!(key, 0);
     let key = PropertyKey::from(key);
     object.set_value(&key, value);
+    *retv = Value2::UNDEFINED;
     Status::Normal
 }
 
@@ -731,12 +731,13 @@ pub(crate) extern "C" fn runtime_set_value_by_number<X>(
     object: *mut Object,
     key: f64,
     value: Value2,
-    _retv: &mut Value,
+    retv: &mut Value2,
 ) -> Status {
     let object = into_object!(object);
     debug_assert!(f64::is_finite(key));
     let key = PropertyKey::from(key);
     object.set_value(&key, value);
+    *retv = Value2::UNDEFINED;
     Status::Normal
 }
 
@@ -745,17 +746,18 @@ pub(crate) extern "C" fn runtime_set_value_by_value<X>(
     object: *mut Object,
     key: Value2,
     value: Value2,
-    retv: &mut Value,
+    retv: &mut Value2,
 ) -> Status {
     let object = into_object!(object);
     let key = match runtime.make_property_key(key) {
         Ok(key) => key,
         Err(err) => {
-            *retv = runtime.create_exception(err).into();
+            *retv = runtime.create_exception(err);
             return Status::Exception;
         }
     };
     object.set_value(&key, value);
+    *retv = Value2::UNDEFINED;
     Status::Normal
 }
 
@@ -773,7 +775,7 @@ pub(crate) extern "C" fn runtime_create_data_property_by_symbol<X>(
     object: *mut Object,
     key: u32,
     value: Value2,
-    retv: &mut Value,
+    retv: &mut Value2,
 ) -> Status {
     logger::debug!(
         event = "runtime_create_data_property_by_symbol",
@@ -794,7 +796,7 @@ pub(crate) extern "C" fn runtime_create_data_property_by_symbol<X>(
             Status::Normal
         }
         Err(err) => {
-            *retv = runtime.create_exception(err).into();
+            *retv = runtime.create_exception(err);
             Status::Exception
         }
     }
@@ -806,7 +808,7 @@ pub(crate) extern "C" fn runtime_create_data_property_by_number<X>(
     object: *mut Object,
     key: f64,
     value: Value2,
-    retv: &mut Value,
+    retv: &mut Value2,
 ) -> Status {
     // TODO(refactor): generate ffi-conversion code by script
 
@@ -821,7 +823,7 @@ pub(crate) extern "C" fn runtime_create_data_property_by_number<X>(
             Status::Normal
         }
         Err(err) => {
-            *retv = runtime.create_exception(err).into();
+            *retv = runtime.create_exception(err);
             Status::Exception
         }
     }
@@ -833,7 +835,7 @@ pub(crate) extern "C" fn runtime_create_data_property_by_value<X>(
     object: *mut Object,
     key: Value2,
     value: Value2,
-    retv: &mut Value,
+    retv: &mut Value2,
 ) -> Status {
     // TODO(refactor): generate ffi-conversion code by script
 
@@ -841,7 +843,7 @@ pub(crate) extern "C" fn runtime_create_data_property_by_value<X>(
     let key = match runtime.make_property_key(key) {
         Ok(key) => key,
         Err(err) => {
-            *retv = runtime.create_exception(err).into();
+            *retv = runtime.create_exception(err);
             return Status::Exception;
         }
     };
@@ -852,7 +854,7 @@ pub(crate) extern "C" fn runtime_create_data_property_by_value<X>(
             Status::Normal
         }
         Err(err) => {
-            *retv = runtime.create_exception(err).into();
+            *retv = runtime.create_exception(err);
             Status::Exception
         }
     }
@@ -863,18 +865,18 @@ pub(crate) extern "C" fn runtime_copy_data_properties<X>(
     runtime: &mut Runtime<X>,
     target: *mut Object,
     source: Value2,
-    retv: &mut Value,
+    retv: &mut Value2,
 ) -> Status {
     // TODO(refactor): generate ffi-conversion code by script
     let target = into_object!(target);
 
     match runtime.copy_data_properties(target, source) {
         Ok(()) => {
-            *retv = Value::None;
+            *retv = Value2::UNDEFINED;
             Status::Normal
         }
         Err(err) => {
-            *retv = runtime.create_exception(err).into();
+            *retv = runtime.create_exception(err);
             Status::Exception
         }
     }
@@ -884,7 +886,7 @@ pub(crate) extern "C" fn runtime_push_value<X>(
     runtime: &mut Runtime<X>,
     target: *mut Object,
     value: Value2,
-    retv: &mut Value,
+    retv: &mut Value2,
 ) -> Status {
     // TODO(refactor): generate ffi-conversion code by script
 
@@ -892,11 +894,11 @@ pub(crate) extern "C" fn runtime_push_value<X>(
 
     match runtime.push_value(target, value) {
         Ok(()) => {
-            *retv = Value::None;
+            *retv = Value2::UNDEFINED;
             Status::Normal
         }
         Err(err) => {
-            *retv = runtime.create_exception(err).into();
+            *retv = runtime.create_exception(err);
             Status::Exception
         }
     }
@@ -909,7 +911,6 @@ pub(crate) extern "C" fn runtime_build_class<X>(
     elements: *const ClassElement,
     num_elements: u16,
     cc: &mut CallContext,
-    retv: &mut Value,
 ) -> Status {
     logger::debug!(event = "runtime_build_class");
     let name = Symbol::from(name);
@@ -918,8 +919,7 @@ pub(crate) extern "C" fn runtime_build_class<X>(
     // SAFETY: XXX
     let elements = unsafe { std::slice::from_raw_parts(elements, num_elements as usize) };
     let result = runtime.build_class(name, parent, elements, cc);
-    *retv = result.value().into();
-    result.status()
+    cc.handle_result(result)
 }
 
 pub(crate) extern "C" fn runtime_construct<X>(
@@ -927,12 +927,10 @@ pub(crate) extern "C" fn runtime_construct<X>(
     constructor: HandleMut<Object>,
     new_target: HandleMut<Object>,
     cc: &mut CallContext,
-    retv: &mut Value,
 ) -> Status {
     logger::debug!(event = "runtime_construct");
     let result = runtime.construct(constructor, new_target, cc);
-    *retv = result.value().into();
-    result.status()
+    cc.handle_result(result)
 }
 
 pub(crate) extern "C" fn runtime_initialize_instance_elements<X>(
@@ -940,12 +938,9 @@ pub(crate) extern "C" fn runtime_initialize_instance_elements<X>(
     cc: &mut CallContext,
     this: HandleMut<Object>,
     constructor: HandleMut<Object>,
-    retv: &mut Value,
 ) -> Status {
     logger::debug!(event = "runtime_initialize_instance_elements");
-    let status = runtime.initialize_instance_elements(cc, this, constructor);
-    *retv = cc.retv().into();
-    status
+    runtime.initialize_instance_elements(cc, this, constructor)
 }
 
 pub(crate) extern "C" fn runtime_panic<X>(

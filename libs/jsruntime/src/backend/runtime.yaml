@@ -3,40 +3,16 @@ functions:
     args:
       - name: cc
         type: '&mut CallContext'
-      - name: this
-        type: '&mut Value'
-      - name: argc
-        type: u16
-      - name: argv
-        type: '&mut Value'
-      - name: retv
-        type: '&mut Value'
     ret: Status
   - name: lazy_compile_ramp
     args:
       - name: cc
         type: '&mut CallContext'
-      - name: this
-        type: '&mut Value'
-      - name: argc
-        type: u16
-      - name: argv
-        type: '&mut Value'
-      - name: retv
-        type: '&mut Value'
     ret: Status
   - name: lazy_compile_coroutine
     args:
       - name: cc
         type: '&mut CallContext'
-      - name: this
-        type: '&mut Value'
-      - name: argc
-        type: u16
-      - name: argv
-        type: '&mut Value'
-      - name: retv
-        type: '&mut Value'
     ret: Status
   - name: to_boolean
     args:
@@ -63,7 +39,7 @@ functions:
       - name: value
         type: 'Value2'
       - name: retv
-        type: '&mut Value'
+        type: '&mut Value2'
     ret: Status
   - name: to_int32
     args:
@@ -109,7 +85,7 @@ functions:
       - name: target
         type: 'Value2'
       - name: retv
-        type: '&mut Value'
+        type: '&mut Value2'
     ret: Status
   - name: create_string
     args:
@@ -183,7 +159,7 @@ functions:
       - name: strict
         type: bool
       - name: retv
-        type: '&mut Value'
+        type: '&mut Value2'
       # TODO(perf): add arguments for inline caching
     ret: Status
   - name: get_value_by_number
@@ -195,7 +171,7 @@ functions:
       - name: strict
         type: bool
       - name: retv
-        type: '&mut Value'
+        type: '&mut Value2'
       # TODO(perf): add arguments for inline caching
     ret: Status
   - name: get_value_by_value
@@ -207,7 +183,7 @@ functions:
       - name: strict
         type: bool
       - name: retv
-        type: '&mut Value'
+        type: '&mut Value2'
       # TODO(perf): add arguments for inline caching
     ret: Status
   - name: set_value_by_symbol
@@ -219,7 +195,7 @@ functions:
       - name: value
         type: 'Value2'
       - name: retv
-        type: '&mut Value'
+        type: '&mut Value2'
       # TODO(perf): add arguments for inline caching
     ret: Status
   - name: set_value_by_number
@@ -231,7 +207,7 @@ functions:
       - name: value
         type: 'Value2'
       - name: retv
-        type: '&mut Value'
+        type: '&mut Value2'
       # TODO(perf): add arguments for inline caching
     ret: Status
   - name: set_value_by_value
@@ -243,7 +219,7 @@ functions:
       - name: value
         type: 'Value2'
       - name: retv
-        type: '&mut Value'
+        type: '&mut Value2'
       # TODO(perf): add arguments for inline caching
     ret: Status
   - name: concat_strings
@@ -263,7 +239,7 @@ functions:
       - name: value
         type: 'Value2'
       - name: retv
-        type: '&mut Value'
+        type: '&mut Value2'
     ret: Status
   - name: create_data_property_by_number
     args:
@@ -274,7 +250,7 @@ functions:
       - name: value
         type: 'Value2'
       - name: retv
-        type: '&mut Value'
+        type: '&mut Value2'
     ret: Status
   - name: create_data_property_by_value
     args:
@@ -285,7 +261,7 @@ functions:
       - name: value
         type: 'Value2'
       - name: retv
-        type: '&mut Value'
+        type: '&mut Value2'
     ret: Status
   # 7.3.25 CopyDataProperties ( target, source, excludedItems )
   - name: copy_data_properties
@@ -295,7 +271,7 @@ functions:
       - name: source
         type: 'Value2'
       - name: retv
-        type: '&mut Value'
+        type: '&mut Value2'
     ret: Status
   - name: push_value
     args:
@@ -304,7 +280,7 @@ functions:
       - name: value
         type: 'Value2'
       - name: retv
-        type: '&mut Value'
+        type: '&mut Value2'
     ret: Status
   - name: build_class
     args:
@@ -318,8 +294,6 @@ functions:
         type: u16
       - name: cc
         type: '&mut CallContext'
-      - name: retv
-        type: '&mut Value'
     ret: Status
   - name: construct
     args:
@@ -329,8 +303,6 @@ functions:
         type: HandleMut<Object>
       - name: cc
         type: '&mut CallContext'
-      - name: retv
-        type: '&mut Value'
     ret: Status
   - name: initialize_instance_elements
     args:
@@ -340,8 +312,6 @@ functions:
         type: HandleMut<Object>
       - name: constructor
         type: HandleMut<Object>
-      - name: retv
-        type: '&mut Value'
     ret: Status
   # panic
   - name: panic

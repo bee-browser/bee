@@ -869,10 +869,11 @@ where
     fn process_class_end(&mut self, _name: Symbol, _num_elements: u16, _derived: bool) {
         let class = self.class_context_stack.pop().unwrap();
 
+        let (status, v) = self.editor.put_runtime_build_class(self.support, &class);
+        // TODO: remove
         let retv = self.emit_create_any();
-        let status = self
-            .editor
-            .put_runtime_build_class(self.support, &class, retv);
+        self.editor
+            .put_runtime_value2_to_value(self.support, v, retv);
         self.emit_check_status_for_exception(status, retv);
 
         if self.support.is_runtime_assert_enabled() {
@@ -1368,14 +1369,16 @@ where
                 let global_object = self.editor.put_object(global_object.as_addr());
                 let value = self.editor.put_alloc_any();
                 self.editor.put_store_object_to_any(object, value);
-                let retv = self.emit_create_any();
-                let status = self.editor.put_runtime_set_value_by_symbol(
+                let (status, v) = self.editor.put_runtime_set_value_by_symbol(
                     self.support,
                     global_object,
                     symbol,
                     value,
-                    retv,
                 );
+                // TODO: remove
+                let retv = self.emit_create_any();
+                self.editor
+                    .put_runtime_value2_to_value(self.support, v, retv);
                 self.emit_check_status_for_exception(status, retv);
             }
             _ => unreachable!("{locator:?}"),
@@ -1387,7 +1390,6 @@ where
         logger::debug!(event = "make_constructor", ?function);
 
         let value = self.editor.put_alloc_any();
-        let retv = self.editor.put_alloc_any();
 
         // TODO(feat): implement others
 
@@ -1399,26 +1401,32 @@ where
         self.editor.put_store_object_to_any(function, value);
         // TODO(feat): [[Writable]]: writablePrototype, [[Enumerable]]: false,
         // [[Configurable]]: true
-        // TODO(feat): retv
-        self.editor.put_runtime_create_data_property_by_symbol(
+        let (status, v) = self.editor.put_runtime_create_data_property_by_symbol(
             self.support,
             prototype,
             Symbol::CONSTRUCTOR,
             value,
-            retv,
         );
+        // TODO: remove
+        let retv = self.editor.put_alloc_any();
+        self.editor
+            .put_runtime_value2_to_value(self.support, v, retv);
+        self.emit_check_status_for_exception(status, retv);
 
         self.editor.put_store_object_to_any(prototype, value);
         // TODO(feat): [[Writable]]: writablePrototype, [[Enumerable]]: false,
         // [[Configurable]]: false
-        // TODO(feat): retv
-        self.editor.put_runtime_create_data_property_by_symbol(
+        let (status, v) = self.editor.put_runtime_create_data_property_by_symbol(
             self.support,
             function,
             Symbol::PROTOTYPE,
             value,
-            retv,
         );
+        // TODO: remove
+        let retv = self.editor.put_alloc_any();
+        self.editor
+            .put_runtime_value2_to_value(self.support, v, retv);
+        self.emit_check_status_for_exception(status, retv);
     }
 
     // 10.2.9 SetFunctionName ( F, name [ , prefix ] )
@@ -1437,16 +1445,18 @@ where
         let name = self.editor.put_create_string(self.support, name);
         let value = self.editor.put_alloc_any();
         self.editor.put_store_string_to_any(name, value);
-        let retv = self.editor.put_alloc_any();
         // TODO(feat): [[Writable]]: false, [[Enumerable]]: false, [[Configurable]]: true
-        // TODO(feat): retv
-        self.editor.put_runtime_create_data_property_by_symbol(
+        let (status, v) = self.editor.put_runtime_create_data_property_by_symbol(
             self.support,
             function,
             Symbol::NAME,
             value,
-            retv,
         );
+        // TODO: remove
+        let retv = self.editor.put_alloc_any();
+        self.editor
+            .put_runtime_value2_to_value(self.support, v, retv);
+        self.emit_check_status_for_exception(status, retv);
     }
 
     fn process_call(&mut self, argc: u16) {
@@ -1552,10 +1562,13 @@ where
             constructor
         };
 
-        let retv = self.emit_create_any();
-        let status = self
+        let (status, v) = self
             .editor
-            .put_runtime_construct(self.support, constructor, new_target, retv);
+            .put_runtime_construct(self.support, constructor, new_target);
+        // TODO: remove
+        let retv = self.emit_create_any();
+        self.editor
+            .put_runtime_value2_to_value(self.support, v, retv);
         self.emit_check_status_for_exception(status, retv);
 
         if self.support.is_runtime_assert_enabled() {
@@ -1584,13 +1597,15 @@ where
                     c"[[FunctionObject]] must be callable",
                 );
             }
-            let retv = self.emit_create_any();
-            let status = self.editor.put_runtime_initialize_instance_elements(
+            let (status, v) = self.editor.put_runtime_initialize_instance_elements(
                 self.support,
                 object,
                 constructor,
-                retv,
             );
+            // TODO: remove
+            let retv = self.emit_create_any();
+            self.editor
+                .put_runtime_value2_to_value(self.support, v, retv);
             self.emit_check_status_for_exception(status, retv);
         }
 
@@ -1820,34 +1835,34 @@ where
         };
         let value = self.editor.put_alloc_any();
         self.emit_store_operand_to_any(&operand, value);
-        let retv = self.emit_create_any();
 
         // 7.3.6 CreateDataPropertyOrThrow ( O, P, V )
 
         // 1. Let success be ? CreateDataProperty(O, P, V).
-        let status = match key {
+        let (status, v) = match key {
             PropertyKey::Symbol(key) => self.editor.put_runtime_create_data_property_by_symbol(
                 self.support,
                 object,
                 key,
                 value,
-                retv,
             ),
             PropertyKey::Number(key) => self.editor.put_runtime_create_data_property_by_number(
                 self.support,
                 object,
                 key,
                 value,
-                retv,
             ),
             PropertyKey::Any(key) => self.editor.put_runtime_create_data_property_by_any(
                 self.support,
                 object,
                 key,
                 value,
-                retv,
             ),
         };
+        // TODO: remove
+        let retv = self.emit_create_any();
+        self.editor
+            .put_runtime_value2_to_value(self.support, v, retv);
         self.emit_check_status_for_exception(status, retv);
         // `retv` holds a boolean value.
         if self.support.is_runtime_assert_enabled() {
@@ -1909,11 +1924,14 @@ where
         // 4. Perform ? CopyDataProperties(object, fromValue, excludedNames).
 
         let object = self.peek_object(0);
-        let retv = self.emit_create_any();
 
-        let status =
+        let (status, v) =
             self.editor
-                .put_runtime_copy_data_properties(self.support, object, from_value, retv);
+                .put_runtime_copy_data_properties(self.support, object, from_value);
+        // TODO: remove
+        let retv = self.emit_create_any();
+        self.editor
+            .put_runtime_value2_to_value(self.support, v, retv);
         self.emit_check_status_for_exception(status, retv);
     }
 
@@ -1926,11 +1944,14 @@ where
         self.emit_store_operand_to_any(&operand, from_value);
 
         let object = self.peek_object(0);
-        let retv = self.emit_create_any();
 
-        let status =
+        let (status, v) =
             self.editor
-                .put_runtime_push_array_element(self.support, object, from_value, retv);
+                .put_runtime_push_array_element(self.support, object, from_value);
+        // TODO: remove
+        let retv = self.emit_create_any();
+        self.editor
+            .put_runtime_value2_to_value(self.support, v, retv);
         self.emit_check_status_for_exception(status, retv);
     }
 
@@ -2388,10 +2409,13 @@ where
         let target = self.editor.put_alloc_any();
         self.emit_store_operand_to_any(&rhs, target);
 
-        let retv = self.editor.put_alloc_any();
-        let status = self
+        let (status, v) = self
             .editor
-            .put_runtime_instanceof(self.support, value, target, retv);
+            .put_runtime_instanceof(self.support, value, target);
+        // TODO: remove
+        let retv = self.editor.put_alloc_any();
+        self.editor
+            .put_runtime_value2_to_value(self.support, v, retv);
         self.emit_check_status_for_exception(status, retv);
 
         if self.support.is_runtime_assert_enabled() {
@@ -2531,14 +2555,16 @@ where
                 let value = self.editor.put_alloc_any();
                 self.emit_store_operand_to_any(&rhs, value);
                 // TODO(feat): ReferenceError, TypeError
-                let retv = self.emit_create_any();
-                let status = self.editor.put_runtime_set_value_by_symbol(
+                let (status, v) = self.editor.put_runtime_set_value_by_symbol(
                     self.support,
                     object,
                     symbol,
                     value,
-                    retv,
                 );
+                // TODO: remove
+                let retv = self.emit_create_any();
+                self.editor
+                    .put_runtime_value2_to_value(self.support, v, retv);
                 self.emit_check_status_for_exception(status, retv);
             }
             Operand::VariableReference(symbol, locator) => {
@@ -2558,30 +2584,28 @@ where
                 };
                 let value = self.editor.put_alloc_any();
                 self.emit_store_operand_to_any(&rhs, value);
-                let retv = self.emit_create_any();
-                let status = match key {
+                let (status, v) = match key {
                     PropertyKey::Symbol(key) => self.editor.put_runtime_set_value_by_symbol(
                         self.support,
                         object,
                         key,
                         value,
-                        retv,
                     ),
                     PropertyKey::Number(key) => self.editor.put_runtime_set_value_by_number(
                         self.support,
                         object,
                         key,
                         value,
-                        retv,
                     ),
-                    PropertyKey::Any(key) => self.editor.put_runtime_set_value_by_any(
-                        self.support,
-                        object,
-                        key,
-                        value,
-                        retv,
-                    ),
+                    PropertyKey::Any(key) => {
+                        self.editor
+                            .put_runtime_set_value_by_any(self.support, object, key, value)
+                    }
                 };
+                // TODO: remove
+                let retv = self.emit_create_any();
+                self.editor
+                    .put_runtime_value2_to_value(self.support, v, retv);
                 self.emit_check_status_for_exception(status, retv);
             }
             operand => unreachable!("{operand:?}"),
@@ -2646,8 +2670,11 @@ where
     }
 
     fn perform_any_to_object(&mut self, value: AnyIr) -> ObjectIr {
+        let (status, v) = self.editor.put_runtime_to_object(self.support, value);
+        // TODO: remove
         let retv = self.emit_create_any();
-        let status = self.editor.put_runtime_to_object(self.support, value, retv);
+        self.editor
+            .put_runtime_value2_to_value(self.support, v, retv);
         self.emit_check_status_for_exception(status, retv);
         if self.support.is_runtime_assert_enabled() {
             let is_object = self.editor.put_is_object(retv);
@@ -3832,30 +3859,28 @@ where
                 self.emit_throw_type_error();
                 // }
                 self.editor.switch_to_block(end_block);
-                let value = self.emit_create_any();
-                let status = match key {
+                let (status, v) = match key {
                     PropertyKey::Symbol(key) => self.editor.put_runtime_get_value_by_symbol(
                         self.support,
                         object,
                         key,
                         false,
-                        value,
                     ),
                     PropertyKey::Number(key) => self.editor.put_runtime_get_value_by_number(
                         self.support,
                         object,
                         key,
                         false,
-                        value,
                     ),
-                    PropertyKey::Any(key) => self.editor.put_runtime_get_value_by_any(
-                        self.support,
-                        object,
-                        key,
-                        false,
-                        value,
-                    ),
+                    PropertyKey::Any(key) => {
+                        self.editor
+                            .put_runtime_get_value_by_any(self.support, object, key, false)
+                    }
                 };
+                // TODO: remove
+                let value = self.emit_create_any();
+                self.editor
+                    .put_runtime_value2_to_value(self.support, v, value);
                 self.emit_check_status_for_exception(status, value);
                 if self.support.is_runtime_assert_enabled() {
                     self.editor.put_assert_non_null(
@@ -4034,10 +4059,13 @@ where
         let object = self.editor.put_object(global_object.as_addr());
 
         // TODO: strict mode
-        let value = self.emit_create_any();
-        let status =
+        let (status, v) =
             self.editor
-                .put_runtime_get_value_by_symbol(self.support, object, key, true, value);
+                .put_runtime_get_value_by_symbol(self.support, object, key, true);
+        // TODO: remove
+        let value = self.emit_create_any();
+        self.editor
+            .put_runtime_value2_to_value(self.support, v, value);
         self.emit_check_status_for_exception(status, value);
 
         let then_block = self.editor.create_block();
@@ -4131,14 +4159,16 @@ where
     // 10.1.14 GetPrototypeFromConstructor
     #[allow(unused)]
     fn emit_get_prototype_from_constructor(&mut self, constructor: ObjectIr) -> ObjectIr {
-        let prototype = self.emit_create_any();
-        let status = self.editor.put_runtime_get_value_by_symbol(
+        let (status, v) = self.editor.put_runtime_get_value_by_symbol(
             self.support,
             constructor,
             Symbol::PROTOTYPE,
             false,
-            prototype,
         ); // TODO: strict
+        // TODO: remove
+        let prototype = self.emit_create_any();
+        self.editor
+            .put_runtime_value2_to_value(self.support, v, prototype);
         self.emit_check_status_for_exception(status, prototype);
 
         let is_object = self.editor.put_is_object(prototype);
