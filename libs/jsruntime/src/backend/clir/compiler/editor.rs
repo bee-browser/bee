@@ -669,9 +669,11 @@ impl<'a> Editor<'a> {
         )
     }
 
-    pub fn put_load_boolean(&mut self, any: AnyIr) -> BooleanIr {
-        logger::debug!(event = "put_load_boolean", ?any);
-        BooleanIr(self.put_load_i8(any.0, Value::HOLDER_OFFSET))
+    pub fn put_as_boolean(&mut self, value: Value2Ir) -> BooleanIr {
+        logger::debug!(event = "put_as_boolean", ?value);
+        use ir::condcodes::IntCC::Equal;
+        const BITS: i64 = Value2::TRUE.to_bits() as i64;
+        BooleanIr(self.builder.ins().icmp_imm_u(Equal, value.0, BITS))
     }
 
     pub fn put_load_number(&mut self, any: AnyIr) -> NumberIr {
@@ -687,6 +689,12 @@ impl<'a> Editor<'a> {
     pub fn put_load_object(&mut self, any: AnyIr) -> ObjectIr {
         logger::debug!(event = "put_load_object", ?any);
         ObjectIr(self.put_load_addr(any.0, Value::HOLDER_OFFSET))
+    }
+
+    pub fn put_as_object(&mut self, value: Value2Ir) -> ObjectIr {
+        logger::debug!(event = "put_as_object", ?value);
+        const MASK: i64 = Value2::PAYLOAD_MASK as i64;
+        ObjectIr(self.builder.ins().band_imm_u(value.0, MASK))
     }
 
     // value
@@ -1452,9 +1460,11 @@ impl<'a> Editor<'a> {
 
     // equality operators
 
-    pub fn put_is_none(&mut self, any: AnyIr) -> BooleanIr {
-        logger::debug!(event = "put_is_none", ?any);
-        self.put_is_kind_of(Value::KIND_NONE, any)
+    pub fn put_is_none(&mut self, value: Value2Ir) -> BooleanIr {
+        logger::debug!(event = "put_is_none", ?value);
+        use ir::condcodes::IntCC::Equal;
+        const BITS: i64 = Value2::NONE.to_bits() as i64;
+        BooleanIr(self.builder.ins().icmp_imm_u(Equal, value.0, BITS))
     }
 
     pub fn put_is_undefined(&mut self, any: AnyIr) -> BooleanIr {
@@ -1467,9 +1477,13 @@ impl<'a> Editor<'a> {
         self.put_is_kind_of(Value::KIND_NULL, any)
     }
 
-    pub fn put_is_boolean(&mut self, any: AnyIr) -> BooleanIr {
-        logger::debug!(event = "put_is_boolean", ?any);
-        self.put_is_kind_of(Value::KIND_BOOLEAN, any)
+    pub fn put_is_boolean(&mut self, value: Value2Ir) -> BooleanIr {
+        logger::debug!(event = "put_is_boolean", ?value);
+        use ir::condcodes::IntCC::Equal;
+        const MASK: i64 = (Value2::TAG_MASK | Value2::CONST_KIND_MASK) as i64;
+        const BITS: i64 = (Value2::TAG_CONST | Value2::CONST_KIND_BOOLEAN) as i64;
+        let bits = self.builder.ins().band_imm_u(value.0, MASK);
+        BooleanIr(self.builder.ins().icmp_imm_u(Equal, bits, BITS))
     }
 
     pub fn put_is_number(&mut self, any: AnyIr) -> BooleanIr {
@@ -1482,9 +1496,13 @@ impl<'a> Editor<'a> {
         self.put_is_kind_of(Value::KIND_STRING, any)
     }
 
-    pub fn put_is_object(&mut self, any: AnyIr) -> BooleanIr {
-        logger::debug!(event = "put_is_object", ?any);
-        self.put_is_kind_of(Value::KIND_OBJECT, any)
+    pub fn put_is_object(&mut self, value: Value2Ir) -> BooleanIr {
+        logger::debug!(event = "put_is_object", ?value);
+        use ir::condcodes::IntCC::Equal;
+        const MASK: i64 = Value2::TAG_MASK as i64;
+        const BITS: i64 = Value2::TAG_OBJECT as i64;
+        let bits = self.builder.ins().band_imm_u(value.0, MASK);
+        BooleanIr(self.builder.ins().icmp_imm_u(Equal, bits, BITS))
     }
 
     pub fn put_is_non_nullish(&mut self, any: AnyIr) -> BooleanIr {
@@ -2180,30 +2198,27 @@ impl<'a> Editor<'a> {
     pub fn put_runtime_instanceof(
         &mut self,
         support: &mut impl EditorSupport,
-        value: AnyIr,
-        target: AnyIr,
+        value: Value2Ir,
+        target: Value2Ir,
     ) -> (StatusIr, Value2Ir) {
-        let value2 = self.put_runtime_value_to_value2(support, value);
-        let target2 = self.put_runtime_value_to_value2(support, target);
-
         logger::debug!(event = "put_runtime_instanceof", ?value, ?target);
         if self.runtime_assert_enabled {
-            self.put_assert_non_null(
+            self.put_assert_valid_value(
                 support,
-                value.0,
-                c"value passed to runtime_instanceof() must be non-null",
+                value,
+                c"value passed to runtime_instanceof() must be valid",
             );
-            self.put_assert_non_null(
+            self.put_assert_valid_value(
                 support,
-                target.0,
-                c"target passed to runtime_instanceof() must be non-null",
+                target,
+                c"target passed to runtime_instanceof() must be valid",
             );
         }
         let func = self
             .runtime_func_cache
             .import_runtime_instanceof(support, self.builder.func);
         let retv = self.put_get_retv_addr_of_callee_cc();
-        let args = [self.runtime(), value2.0, target2.0, retv];
+        let args = [self.runtime(), value.0, target.0, retv];
         let call = self.builder.ins().call(func, &args);
         let retv = self.put_load_i64(retv, 0);
         (StatusIr(self.builder.inst_results(call)[0]), Value2Ir(retv))

@@ -72,8 +72,8 @@ base::static_assert_eq!(align_of::<Value2>(), 8);
 
 impl Value2 {
     // 48-bit payload for heap addresses / constant identifiers; upper 16 bits hold NaN-boxed tags.
-    const PAYLOAD_MASK: u64 = 0x0000_ffff_ffff_ffff;
-    const TAG_MASK: u64 = !Self::PAYLOAD_MASK;
+    pub const PAYLOAD_MASK: u64 = 0x0000_ffff_ffff_ffff;
+    pub const TAG_MASK: u64 = !Self::PAYLOAD_MASK;
 
     // `bit 62..50` all 1.  `CANONICAL_NAN_BITS` (`0x7ff8_...`) has bit 50 == 0,
     // so `is_number()` returns `true` in a single mask + compare.
@@ -82,27 +82,26 @@ impl Value2 {
     const INFINITY_BITS: u64 = 0x7ff0_0000_0000_0000;
 
     // Constant values share `TAG_CONST` and are distinguished by payload bits.
-    const TAG_CONST: u64 = 0x7ffc_0000_0000_0000;
+    pub const TAG_CONST: u64 = 0x7ffc_0000_0000_0000;
     pub const TAG_STRING: u64 = 0xfffc_0000_0000_0000;
     pub const TAG_OBJECT: u64 = 0xfffd_0000_0000_0000;
 
-    const CONST_NONE_PAYLOAD: u64 = 0x0;
-    const CONST_UNDEFINED_PAYLOAD: u64 = 0x1;
-    const CONST_FALSE_PAYLOAD: u64 = 0x2;
-    const CONST_TRUE_PAYLOAD: u64 = 0x3;
-    const CONST_NULL_PAYLOAD: u64 = 0x4;
+    const CONST_KIND_NONE: u64 = 0x0000_0000_0000_0000;
+    pub const CONST_KIND_NULLISH: u64 = 0x0000_0001_0000_0000;
+    pub const CONST_KIND_BOOLEAN: u64 = 0x0000_0002_0000_0000;
+    pub const CONST_KIND_MASK: u64 = 0x0000_ffff_0000_0000;
 
-    const CONST_NONE_BITS: u64 = Self::TAG_CONST | Self::CONST_NONE_PAYLOAD;
-    const CONST_UNDEFINED_BITS: u64 = Self::TAG_CONST | Self::CONST_UNDEFINED_PAYLOAD;
-    const CONST_FALSE_BITS: u64 = Self::TAG_CONST | Self::CONST_FALSE_PAYLOAD;
-    const CONST_TRUE_BITS: u64 = Self::TAG_CONST | Self::CONST_TRUE_PAYLOAD;
-    const CONST_NULL_BITS: u64 = Self::TAG_CONST | Self::CONST_NULL_PAYLOAD;
+    const CONST_NONE_BITS: u64 = Self::TAG_CONST | Self::CONST_KIND_NONE;
+    const CONST_UNDEFINED_BITS: u64 = Self::TAG_CONST | Self::CONST_KIND_NULLISH;
+    const CONST_NULL_BITS: u64 = Self::TAG_CONST | Self::CONST_KIND_NULLISH | 1;
+    const CONST_FALSE_BITS: u64 = Self::TAG_CONST | Self::CONST_KIND_BOOLEAN;
+    const CONST_TRUE_BITS: u64 = Self::TAG_CONST | Self::CONST_KIND_BOOLEAN | 1;
 
     pub const NONE: Self = Self(Self::CONST_NONE_BITS);
     pub const UNDEFINED: Self = Self(Self::CONST_UNDEFINED_BITS);
+    pub const NULL: Self = Self(Self::CONST_NULL_BITS);
     pub const FALSE: Self = Self(Self::CONST_FALSE_BITS);
     pub const TRUE: Self = Self(Self::CONST_TRUE_BITS);
-    pub const NULL: Self = Self(Self::CONST_NULL_BITS);
     pub const NAN: Self = Self(Self::CANONICAL_NAN_BITS);
     pub const INFINITY: Self = Self(Self::INFINITY_BITS);
 
@@ -184,13 +183,15 @@ impl Value2 {
 
     #[inline]
     pub const fn is_boolean(self) -> bool {
-        self.0 == Self::CONST_FALSE_BITS || self.0 == Self::CONST_TRUE_BITS
+        const MASK: u64 = Value2::TAG_MASK | Value2::CONST_KIND_MASK;
+        const BITS: u64 = Value2::TAG_CONST | Value2::CONST_KIND_BOOLEAN;
+        (self.0 & MASK) == BITS
     }
 
     #[inline]
     pub const fn as_boolean(self) -> bool {
         debug_assert!(self.is_boolean());
-        self.payload() == Self::CONST_TRUE_PAYLOAD
+        self.0 == Self::CONST_TRUE_BITS
     }
 
     #[inline]
@@ -247,7 +248,7 @@ impl Value2 {
     #[inline]
     pub fn to_boolean(self) -> bool {
         match self {
-            Self::NONE => unreachable!("Value2::None"),
+            Self::NONE => unreachable!(),
             Self::UNDEFINED | Self::NULL | Self::FALSE => false,
             Self::TRUE => true,
             _ if self.is_string() => !self.as_string().is_empty(),
