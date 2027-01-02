@@ -1738,6 +1738,27 @@ impl<'a> Editor<'a> {
         self.put_safe_copy_i128(value.0, addr, offset);
     }
 
+    pub fn put_write_value_to_scratch_buffer(
+        &mut self,
+        value: Value2Ir,
+        scratch_buffer: &mut ScratchBuffer,
+    ) {
+        logger::debug!(
+            event = "put_write_value_to_scratch_buffer",
+            ?value,
+            ?scratch_buffer,
+        );
+        let ScratchBuffer { addr, offset } = *scratch_buffer;
+        scratch_buffer.offset += Value::SIZE;
+        // TODO: leak
+        let kind = self
+            .builder
+            .ins()
+            .iconst(ir::types::I8, Value::KIND_NONE as i64);
+        self.put_store(kind, addr, offset + Value::KIND_OFFSET);
+        self.put_store(value.0, addr, offset + Value::HOLDER_OFFSET);
+    }
+
     pub fn put_read_boolean_from_scratch_buffer(
         &mut self,
         scratch_buffer: &mut ScratchBuffer,
@@ -1807,16 +1828,26 @@ impl<'a> Editor<'a> {
         &mut self,
         scratch_buffer: &mut ScratchBuffer,
     ) -> AnyIr {
-        logger::debug!(
-            event = "put_read_boolean_from_scratch_buffer",
-            ?scratch_buffer,
-        );
+        logger::debug!(event = "put_read_any_from_scratch_buffer", ?scratch_buffer,);
         let ScratchBuffer { addr, offset } = *scratch_buffer;
         static_assert_eq!(Value::SIZE, Value::HOLDER_SIZE * 2);
         scratch_buffer.offset += Value::SIZE;
         // Just return the address on the scratch buffer where the value has been stored.
         static_assert_eq!(Value::ALIGNMENT, Value::HOLDER_SIZE);
         AnyIr(self.builder.ins().iadd_imm_u(addr, offset as i64))
+    }
+
+    pub fn put_read_value_from_scratch_buffer(
+        &mut self,
+        scratch_buffer: &mut ScratchBuffer,
+    ) -> Value2Ir {
+        logger::debug!(
+            event = "put_read_value_from_scratch_buffer",
+            ?scratch_buffer,
+        );
+        let ScratchBuffer { addr, offset } = *scratch_buffer;
+        scratch_buffer.offset += Value::SIZE;
+        Value2Ir(self.put_load_i64(addr, offset + Value::HOLDER_OFFSET))
     }
 
     // operations on the capture buffer of the coroutine
@@ -1987,23 +2018,21 @@ impl<'a> Editor<'a> {
     pub fn put_runtime_to_object(
         &mut self,
         support: &mut impl EditorSupport,
-        any: AnyIr,
+        value: Value2Ir,
     ) -> (StatusIr, Value2Ir) {
-        let value2 = self.put_runtime_value_to_value2(support, any);
-
-        logger::debug!(event = "put_runtime_to_object", ?any);
+        logger::debug!(event = "put_runtime_to_object", ?value);
         if self.runtime_assert_enabled {
-            self.put_assert_non_null(
+            self.put_assert_valid_value(
                 support,
-                any.0,
-                c"value passed to runtime_to_object() must be non-null",
+                value,
+                c"value passed to runtime_to_object() must be valid",
             );
         }
         let func = self
             .runtime_func_cache
             .import_runtime_to_object(support, self.builder.func);
         let retv = self.put_get_retv_addr_of_callee_cc();
-        let args = [self.runtime(), value2.0, retv];
+        let args = [self.runtime(), value.0, retv];
         let call = self.builder.ins().call(func, &args);
         let retv = self.put_load_i64(retv, 0);
         (StatusIr(self.builder.inst_results(call)[0]), Value2Ir(retv))

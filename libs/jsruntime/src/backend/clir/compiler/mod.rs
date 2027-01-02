@@ -1166,8 +1166,25 @@ where
 
     fn process_property_reference(&mut self, symbol: Symbol) {
         let (operand, ..) = self.dereference();
+        let owner = self.operand_to_property_owner(operand);
+        let key = symbol.into();
         self.operand_stack
-            .push(Operand::PropertyReference(operand.into(), symbol.into()));
+            .push(Operand::PropertyReference(owner, key));
+    }
+
+    fn operand_to_property_owner(&mut self, operand: Operand) -> PropertyOwner {
+        match operand {
+            Operand::Undefined => PropertyOwner::Undefined,
+            Operand::Null => PropertyOwner::Null,
+            Operand::Boolean(value, _) => PropertyOwner::Boolean(value),
+            Operand::Number(value, _) => PropertyOwner::Number(value),
+            Operand::String(value, _) => PropertyOwner::String(value),
+            Operand::Object(value) => PropertyOwner::Object(value),
+            Operand::Any(value, _) => {
+                PropertyOwner::Value(self.editor.put_runtime_value_to_value2(self.support, value))
+            }
+            _ => unreachable!("{operand:?}"),
+        }
     }
 
     fn process_to_property_key(&mut self) {
@@ -1210,8 +1227,9 @@ where
             }
         };
         let (operand, ..) = self.dereference();
+        let owner = self.operand_to_property_owner(operand);
         self.operand_stack
-            .push(Operand::PropertyReference(operand.into(), key));
+            .push(Operand::PropertyReference(owner, key));
     }
 
     fn process_load_formal_parameters(&mut self, num_params: u16) {
@@ -1505,9 +1523,7 @@ where
             PropertyOwner::Number(value) => self.editor.put_number_to_value(self.support, value),
             PropertyOwner::String(value) => self.editor.put_string_to_value(value),
             PropertyOwner::Object(value) => self.editor.put_object_to_value(value),
-            PropertyOwner::Any(value) => {
-                self.editor.put_runtime_value_to_value2(self.support, value)
-            }
+            PropertyOwner::Value(value) => value,
         }
     }
 
@@ -2621,7 +2637,8 @@ where
             Operand::Object(_) => self.operand_stack.push(operand),
             // Variables and properties.
             Operand::Any(value, ..) => {
-                let object = self.perform_any_to_object(value);
+                let value = self.editor.put_runtime_value_to_value2(self.support, value);
+                let object = self.perform_value_to_object(value);
                 self.operand_stack.push(Operand::Object(object));
             }
             Operand::Lambda(..)
@@ -2654,11 +2671,11 @@ where
                 None
             }
             PropertyOwner::Object(value) => Some(*value),
-            PropertyOwner::Any(value) => Some(self.perform_any_to_object(*value)),
+            PropertyOwner::Value(value) => Some(self.perform_value_to_object(*value)),
         }
     }
 
-    fn perform_any_to_object(&mut self, value: AnyIr) -> ObjectIr {
+    fn perform_value_to_object(&mut self, value: Value2Ir) -> ObjectIr {
         let (status, v) = self.editor.put_runtime_to_object(self.support, value);
         // TODO: remove
         let retv = self.emit_create_any();
@@ -3328,10 +3345,13 @@ where
                     self.editor
                         .put_write_object_to_scratch_buffer(*value, &mut scratch_buffer);
                 }
-                Operand::Any(value, ..)
-                | Operand::PropertyReference(PropertyOwner::Any(value), _) => {
+                Operand::Any(value, ..) => {
                     self.editor
                         .put_write_any_to_scratch_buffer(*value, &mut scratch_buffer);
+                }
+                Operand::PropertyReference(PropertyOwner::Value(value), _) => {
+                    self.editor
+                        .put_write_value_to_scratch_buffer(*value, &mut scratch_buffer);
                 }
                 Operand::Undefined
                 | Operand::Null
@@ -3387,11 +3407,15 @@ where
                         .editor
                         .put_read_object_from_scratch_buffer(&mut scratch_buffer);
                 }
-                Operand::Any(value, ..)
-                | Operand::PropertyReference(PropertyOwner::Any(value), _) => {
+                Operand::Any(value, ..) => {
                     *value = self
                         .editor
                         .put_read_any_from_scratch_buffer(&mut scratch_buffer);
+                }
+                Operand::PropertyReference(PropertyOwner::Value(value), _) => {
+                    *value = self
+                        .editor
+                        .put_read_value_from_scratch_buffer(&mut scratch_buffer);
                 }
                 Operand::Undefined
                 | Operand::Null
@@ -4389,22 +4413,7 @@ enum PropertyOwner {
     Number(NumberIr),
     String(StringIr),
     Object(ObjectIr),
-    Any(AnyIr),
-}
-
-impl From<Operand> for PropertyOwner {
-    fn from(value: Operand) -> Self {
-        match value {
-            Operand::Undefined => Self::Undefined,
-            Operand::Null => Self::Null,
-            Operand::Boolean(value, _) => Self::Boolean(value),
-            Operand::Number(value, _) => Self::Number(value),
-            Operand::String(value, _) => Self::String(value),
-            Operand::Object(value) => Self::Object(value),
-            Operand::Any(value, _) => Self::Any(value),
-            _ => unreachable!("{value:?}"),
-        }
-    }
+    Value(Value2Ir),
 }
 
 #[derive(Clone, Debug)]
